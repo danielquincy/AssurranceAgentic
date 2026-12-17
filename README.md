@@ -49,7 +49,7 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 - `RetrievalAugmentationAdvisor` con `VectorStoreDocumentRetriever` (`topK` 4, umbral 0.4). Un post-procesador antepone `archivo` y `page_number` al fragmento.
 - Filtro por ley en la petición con `VectorStoreDocumentRetriever.FILTER_EXPRESSION`.
 - `DocumentRetriever` que captura los documentos del turno para emitir citas SSE.
-- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` usa `llava` (visión) para transcribir PDF/imagen.
+- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `llava`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
 
 ### Reactor / WebFlux
 

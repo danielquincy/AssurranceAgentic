@@ -7,10 +7,15 @@ spring:
   ai:
     ollama:
       chat:
-        # Para transcribir PDF/imagen, ejecuta la ingesta con OLLAMA_CHAT_MODEL=llava
         model: ${OLLAMA_CHAT_MODEL:llama3.2}
         options:
           temperature: 0
     vectorstore:
       pgvector:
         initialize-schema: true
+
+asistente:
+  ingesta:
+    # Modelo multimodal de Ollama (por ejemplo llava) para transcribir PDF escaneados e imagenes.
+    # Si queda vacio, esos archivos se omiten en la ingesta.
+    modelo-vision: ${OLLAMA_VISION_MODEL:}

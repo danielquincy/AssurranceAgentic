@@ -23,10 +23,12 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.content.Media;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.ai.reader.pdf.config.PdfDocumentReaderConfig;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ByteArrayResource;
@@ -34,6 +36,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MimeTypeUtils;
+import org.springframework.util.StringUtils;
 
 @Component
 @Profile("ingest")
@@ -50,16 +53,19 @@ public class IngestaFuentesRunner implements CommandLineRunner {
     private final JdbcTemplate jdbcTemplate;
     private final ChatClient chatClient;
     private final TokenTextSplitter splitter = new TokenTextSplitter();
+    private final String modeloVision;
 
     public IngestaFuentesRunner(
             FuentesProperties fuentesProperties,
             VectorStore vectorStore,
             JdbcTemplate jdbcTemplate,
-            ChatClient.Builder chatClientBuilder) {
+            ChatClient.Builder chatClientBuilder,
+            @Value("${asistente.ingesta.modelo-vision:}") String modeloVision) {
         this.fuentesProperties = fuentesProperties;
         this.vectorStore = vectorStore;
         this.jdbcTemplate = jdbcTemplate;
         this.chatClient = chatClientBuilder.build();
+        this.modeloVision = StringUtils.hasText(modeloVision) ? modeloVision.trim() : null;
     }
 
     @Override
@@ -71,6 +77,8 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         try (Stream<Path> archivos = Files.walk(directorio)) {
             List<Path> fuentes = archivos.filter(Files::isRegularFile).sorted().toList();
             log.info("Fuentes encontradas: {}", fuentes.size());
+            log.info("Modelo de vision para transcripciones: {}",
+                    modeloVision == null ? "(ninguno, se omiten escaneados e imagenes)" : modeloVision);
             for (Path archivo : fuentes) {
                 procesar(directorio, archivo);
             }
@@ -144,11 +152,12 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         List<Document> paginas = new ArrayList<>();
         try (PDDocument pdf = Loader.loadPDF(archivo.toFile())) {
             PDFRenderer renderer = new PDFRenderer(pdf);
-            int total = Math.min(pdf.getNumberOfPages(), 6);
+            int total = pdf.getNumberOfPages();
             for (int indice = 0; indice < total; indice++) {
                 BufferedImage imagen = renderer.renderImageWithDPI(indice, 110);
                 ByteArrayOutputStream salida = new ByteArrayOutputStream();
                 ImageIO.write(imagen, "png", salida);
+                log.info("Transcribiendo {} pagina {}/{}", relativo, indice + 1, total);
                 String texto = pedirTranscripcion(new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(salida.toByteArray())));
                 if (texto != null && !texto.isBlank()) {
                     paginas.add(documentoTranscrito(texto, relativo, indice + 1));
@@ -160,8 +169,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
     }
 
     private boolean visionDisponible() {
-        String modelo = System.getenv("OLLAMA_VISION_MODEL");
-        return modelo != null && !modelo.isBlank();
+        return modeloVision != null;
     }
 
     private String pedirTranscripcion(Media media) {
@@ -169,6 +177,10 @@ public class IngestaFuentesRunner implements CommandLineRunner {
                 .messages(UserMessage.builder()
                         .text("Transcribe fielmente el texto normativo visible, en espanol, conservando articulos y numeros. No resumas ni agregues comentarios.")
                         .media(media)
+                        .build())
+                .options(OllamaChatOptions.builder()
+                        .model(modeloVision)
+                        .temperature(0.0)
                         .build())
                 .call()
                 .content());
