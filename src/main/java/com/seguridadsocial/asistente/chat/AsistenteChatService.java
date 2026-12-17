@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +30,7 @@ import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 @Service
@@ -72,8 +74,11 @@ public class AsistenteChatService {
                     }
 
                     Flux<ServerSentEvent<String>> inicio = Flux.just(evento("estado", "Buscando en la normativa"));
-                    Flux<ServerSentEvent<String>> respuesta = streamModelo(
-                            solicitud, citasEmitidas, acumuladoVisible, textoBloqueado);
+                    Flux<ServerSentEvent<String>> respuesta = archivoFiltro(solicitud.archivo())
+                            .map(Optional::of)
+                            .defaultIfEmpty(Optional.empty())
+                            .flatMapMany(archivo -> streamModelo(
+                                    solicitud, archivo.orElse(null), citasEmitidas, acumuladoVisible, textoBloqueado));
 
                     return inicio.concatWith(respuesta)
                             .timeout(Duration.ofSeconds(180))
@@ -103,10 +108,10 @@ public class AsistenteChatService {
 
     private Flux<ServerSentEvent<String>> streamModelo(
             ChatSolicitud solicitud,
+            String archivo,
             AtomicBoolean citasEmitidas,
             StringBuilder acumuladoVisible,
             AtomicBoolean textoBloqueado) {
-        String archivo = normalizarArchivo(solicitud.archivo());
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
                 .user(solicitud.pregunta())
                 .advisors(advisors -> {
@@ -210,17 +215,22 @@ public class AsistenteChatService {
         }
     }
 
-    private String normalizarArchivo(String archivo) {
+    /**
+     * Devuelve el archivo por el que filtrar solo si esta indexado; vacio si no hay filtro o si no
+     * existe (en ese caso se busca en toda la normativa).
+     */
+    private Mono<String> archivoFiltro(String archivo) {
         if (!StringUtils.hasText(archivo)) {
-            return null;
+            return Mono.empty();
         }
         String limpio = archivo.trim().replace('\\', '/');
-        try {
-            return catalogoService.existe(limpio) ? limpio : null;
-        }
-        catch (RuntimeException ex) {
-            return null;
-        }
+        return catalogoService.existe(limpio)
+                .filter(Boolean::booleanValue)
+                .map(existe -> limpio)
+                .onErrorResume(ex -> {
+                    log.warn("No se pudo validar el filtro por ley {}: {}", limpio, ex.getMessage());
+                    return Mono.empty();
+                });
     }
 
     private String jsonCita(Document documento) {

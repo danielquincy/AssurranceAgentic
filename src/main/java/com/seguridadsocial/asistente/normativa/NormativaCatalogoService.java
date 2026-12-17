@@ -40,8 +40,8 @@ public class NormativaCatalogoService {
                 .flatMapMany(Flux::fromIterable);
     }
 
-    public boolean existe(String archivo) {
-        Long total = databaseClient.sql("""
+    public Mono<Boolean> existe(String archivo) {
+        return databaseClient.sql("""
                         SELECT COUNT(*) AS total
                         FROM vector_store
                         WHERE metadata->>'archivo' = :archivo
@@ -49,8 +49,9 @@ public class NormativaCatalogoService {
                 .bind("archivo", archivo)
                 .map((row, metadata) -> row.get("total", Long.class))
                 .one()
-                .block(Duration.ofSeconds(5));
-        return total != null && total > 0;
+                .map(total -> total != null && total > 0)
+                .defaultIfEmpty(false)
+                .timeout(Duration.ofSeconds(5));
     }
 
     public Flux<FragmentoNormativa> fragmentos(String archivo) {
