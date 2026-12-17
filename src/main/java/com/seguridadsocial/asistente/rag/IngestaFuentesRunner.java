@@ -4,13 +4,19 @@ import com.seguridadsocial.asistente.config.FuentesProperties;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
@@ -77,24 +83,34 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             log.info("Fuentes encontradas: {}", fuentes.size());
             log.info("Modelo de vision para transcripciones: {}",
                     modeloVision == null ? "(ninguno, se omiten escaneados e imagenes)" : modeloVision);
+            Set<String> presentes = new HashSet<>();
             for (Path archivo : fuentes) {
+                presentes.add(relativo(directorio, archivo));
                 procesar(directorio, archivo);
             }
+            eliminarHuerfanos(presentes);
         }
         log.info("Ingesta terminada");
     }
 
     private void procesar(Path directorio, Path archivo) {
-        String relativo = directorio.relativize(archivo).toString().replace('\\', '/');
+        String relativo = relativo(directorio, archivo);
         String nombre = archivo.getFileName().toString().toLowerCase(Locale.ROOT);
         if (!nombre.endsWith(".pdf") && !nombre.endsWith(".jpg") && !nombre.endsWith(".jpeg")) {
             log.info("Se omite un archivo que no es PDF ni imagen: {}", relativo);
             return;
         }
         try {
-            if (yaIndexado(relativo)) {
-                log.info("Ya indexado: {}", relativo);
+            String hash = sha256(archivo);
+            EstadoIndice estado = estadoIndice(relativo, hash);
+            if (estado == EstadoIndice.AL_DIA) {
+                log.info("Ya indexado y sin cambios: {}", relativo);
                 return;
+            }
+            if (estado == EstadoIndice.DESACTUALIZADO) {
+                int borrados = jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'archivo' = ?", relativo);
+                log.info("{} cambio (o se indexo con una version anterior): se reindexa, {} fragmentos borrados",
+                        relativo, borrados);
             }
             boolean imagen = nombre.endsWith(".jpg") || nombre.endsWith(".jpeg");
             if (imagen && !visionDisponible()) {
@@ -103,6 +119,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             }
             List<Document> paginas = imagen ? transcribirImagen(archivo, relativo) : leerPdf(archivo, relativo);
             List<Document> trozos = trocear(paginas, relativo);
+            trozos.forEach(trozo -> trozo.getMetadata().put("hash", hash));
             if (trozos.isEmpty()) {
                 log.warn("Sin texto util: {}", relativo);
                 return;
@@ -116,12 +133,55 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         }
     }
 
-    private boolean yaIndexado(String archivo) {
+    enum EstadoIndice { NUEVO, AL_DIA, DESACTUALIZADO }
+
+    private EstadoIndice estadoIndice(String archivo, String hash) {
         Integer total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM vector_store WHERE metadata->>'archivo' = ?",
                 Integer.class,
                 archivo);
-        return total != null && total > 0;
+        if (total == null || total == 0) {
+            return EstadoIndice.NUEVO;
+        }
+        Integer distintos = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM vector_store WHERE metadata->>'archivo' = ? "
+                        + "AND metadata->>'hash' IS DISTINCT FROM ?",
+                Integer.class,
+                archivo,
+                hash);
+        return distintos != null && distintos == 0 ? EstadoIndice.AL_DIA : EstadoIndice.DESACTUALIZADO;
+    }
+
+    /** Borra del indice los archivos que ya no existen en el directorio de fuentes. */
+    private void eliminarHuerfanos(Set<String> presentes) {
+        List<String> indexados = jdbcTemplate.queryForList(
+                "SELECT DISTINCT metadata->>'archivo' FROM vector_store WHERE metadata->>'archivo' IS NOT NULL",
+                String.class);
+        for (String archivo : indexados) {
+            if (!presentes.contains(archivo)) {
+                int borrados = jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'archivo' = ?", archivo);
+                log.info("{} ya no esta en las fuentes: {} fragmentos borrados del indice", archivo, borrados);
+            }
+        }
+    }
+
+    private static String relativo(Path directorio, Path archivo) {
+        return directorio.relativize(archivo).toString().replace('\\', '/');
+    }
+
+    static String sha256(Path archivo) throws IOException {
+        try (InputStream entrada = Files.newInputStream(archivo)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[64 * 1024];
+            int leidos;
+            while ((leidos = entrada.read(buffer)) != -1) {
+                digest.update(buffer, 0, leidos);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        }
+        catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 no disponible", ex);
+        }
     }
 
     /**
