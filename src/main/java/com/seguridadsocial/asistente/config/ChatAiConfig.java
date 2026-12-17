@@ -1,5 +1,6 @@
 package com.seguridadsocial.asistente.config;
 
+import com.seguridadsocial.asistente.agente.NormativaHerramientas;
 import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -77,12 +78,18 @@ public class ChatAiConfig {
             ChatClient.Builder chatClientBuilder,
             MessageChatMemoryAdvisor messageChatMemoryAdvisor,
             RetrievalAugmentationAdvisor retrievalAugmentationAdvisor,
-            @Value("classpath:prompts/sistema.txt") Resource sistema) throws IOException {
+            NormativaHerramientas herramientas,
+            @Value("${asistente.agente.herramientas:true}") boolean herramientasHabilitadas,
+            @Value("classpath:prompts/sistema.txt") Resource sistema,
+            @Value("classpath:prompts/herramientas.txt") Resource instruccionesHerramientas) throws IOException {
         String instrucciones = StreamUtils.copyToString(sistema.getInputStream(), StandardCharsets.UTF_8);
-        return chatClientBuilder
+        ChatClient.Builder builder = chatClientBuilder
                 .clone()
-                .defaultSystem(instrucciones)
-                .defaultAdvisors(messageChatMemoryAdvisor, retrievalAugmentationAdvisor)
-                .build();
+                .defaultAdvisors(messageChatMemoryAdvisor, retrievalAugmentationAdvisor);
+        if (herramientasHabilitadas) {
+            instrucciones += StreamUtils.copyToString(instruccionesHerramientas.getInputStream(), StandardCharsets.UTF_8);
+            builder.defaultTools(herramientas);
+        }
+        return builder.defaultSystem(instrucciones).build();
     }
 }

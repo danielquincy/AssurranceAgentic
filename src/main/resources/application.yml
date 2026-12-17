@@ -4,6 +4,10 @@ server:
 asistente:
   fuentes:
     directorio: ${FUENTES_DIR:./Fuentes}
+  agente:
+    # Permite al modelo llamar a listar_normativas, buscar_en_normativa y obtener_articulo.
+    # Requiere un modelo de Ollama con soporte de herramientas (llama3.1, llama3.2, qwen2.5...).
+    herramientas: ${ASISTENTE_HERRAMIENTAS:true}
   rag:
     # Ajustar con el perfil "evaluacion" (ver README)
     top-k: ${ASISTENTE_RAG_TOP_K:8}
