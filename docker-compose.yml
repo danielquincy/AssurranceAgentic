@@ -74,6 +74,8 @@ services:
       ASISTENTE_RAG_TOP_K: ${ASISTENTE_RAG_TOP_K:-8}
       ASISTENTE_RAG_UMBRAL: ${ASISTENTE_RAG_UMBRAL:-0.25}
       ASISTENTE_HERRAMIENTAS: ${ASISTENTE_HERRAMIENTAS:-true}
+      ACTUATOR_USER: ${ACTUATOR_USER:-actuator}
+      ACTUATOR_PASSWORD: ${ACTUATOR_PASSWORD:-}
       FUENTES_DIR: /app/Fuentes
     volumes:
       - ./Fuentes:/app/Fuentes:ro

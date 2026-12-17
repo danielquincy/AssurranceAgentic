@@ -141,12 +141,22 @@ docker compose --profile evaluacion run --rm app-evaluacion
 
 Con el resultado, fija `ASISTENTE_RAG_TOP_K` y `ASISTENTE_RAG_UMBRAL` en `.env`. Añade preguntas al JSON cuando encuentres respuestas malas en el chat.
 
+## Seguridad
+
+- La API (`/api/**`) y la SPA quedan abiertas, pensadas para una red interna.
+- En Actuator (puerto `8081`), `health` e `info` son públicos. `metrics`, `prometheus` y el detalle de cada componente de `health` piden autenticación básica con `ACTUATOR_USER` / `ACTUATOR_PASSWORD`:
+
+```bash
+curl -u actuator:$ACTUATOR_PASSWORD http://localhost:8081/actuator/prometheus
+```
+
 ## Pruebas
 
 ```bash
 mvn test
 ```
 
+- Integración con Testcontainers (`AplicacionIntegracionTest`): arranca la aplicación contra un Postgres con pgvector real y comprueba la API, la SPA y la seguridad de Actuator. Necesita Docker; sin Docker se omite.
 - `StepVerifier` del stream SSE.
 - Rutas de normativa seguras.
 - Health del índice vectorial.

@@ -279,7 +279,11 @@ public class AsistenteChatService {
     }
 
     private String mensajeError(Throwable error) {
-        String detalle = error.getMessage() == null ? "" : error.getMessage();
+        StringBuilder cadena = new StringBuilder();
+        for (Throwable actual = error; actual != null && cadena.length() < 4_000; actual = actual.getCause()) {
+            cadena.append(actual.getClass().getSimpleName()).append(": ").append(actual.getMessage()).append('\n');
+        }
+        String detalle = cadena.toString();
         String minusculas = detalle.toLowerCase();
         if (minusculas.contains("connection refused") || minusculas.contains("connectexception")) {
             return "No pude conectar con el modelo de lenguaje (Ollama). Revisa que este en marcha.";
