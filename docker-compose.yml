@@ -71,6 +71,8 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      ASISTENTE_RAG_TOP_K: ${ASISTENTE_RAG_TOP_K:-8}
+      ASISTENTE_RAG_UMBRAL: ${ASISTENTE_RAG_UMBRAL:-0.25}
       FUENTES_DIR: /app/Fuentes
     volumes:
       - ./Fuentes:/app/Fuentes:ro
@@ -113,6 +115,28 @@ services:
       FUENTES_DIR: /app/Fuentes
     volumes:
       - ./Fuentes:/app/Fuentes:ro
+    restart: "no"
+
+  app-evaluacion:
+    profiles: ["evaluacion"]
+    image: asistente-bi:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: asistente-bi-evaluacion
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      DB_USERNAME: bi_readonly
+      DB_PASSWORD: ${DB_PASSWORD}
+      SPRING_PROFILES_ACTIVE: evaluacion
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/seguridad_social
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seguridad_social
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
     restart: "no"
 
 volumes:

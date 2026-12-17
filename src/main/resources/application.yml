@@ -4,6 +4,12 @@ server:
 asistente:
   fuentes:
     directorio: ${FUENTES_DIR:./Fuentes}
+  rag:
+    # Ajustar con el perfil "evaluacion" (ver README)
+    top-k: ${ASISTENTE_RAG_TOP_K:8}
+    umbral: ${ASISTENTE_RAG_UMBRAL:0.25}
+    busqueda-top-k: 8
+    busqueda-umbral: 0.35
 
 spring:
   config:

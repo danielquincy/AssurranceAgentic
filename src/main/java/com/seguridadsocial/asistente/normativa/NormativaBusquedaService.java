@@ -1,5 +1,6 @@
 package com.seguridadsocial.asistente.normativa;
 
+import com.seguridadsocial.asistente.config.RagProperties;
 import java.util.List;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -15,10 +16,12 @@ public class NormativaBusquedaService {
 
     private final VectorStore vectorStore;
     private final NormativaMetricas metricas;
+    private final RagProperties rag;
 
-    public NormativaBusquedaService(VectorStore vectorStore, NormativaMetricas metricas) {
+    public NormativaBusquedaService(VectorStore vectorStore, NormativaMetricas metricas, RagProperties rag) {
         this.vectorStore = vectorStore;
         this.metricas = metricas;
+        this.rag = rag;
     }
 
     public Flux<FragmentoNormativa> buscar(String consulta, String archivo) {
@@ -26,8 +29,8 @@ public class NormativaBusquedaService {
         return Mono.fromCallable(() -> {
                     SearchRequest.Builder builder = SearchRequest.builder()
                             .query(consulta)
-                            .topK(8)
-                            .similarityThreshold(0.35);
+                            .topK(rag.busquedaTopK())
+                            .similarityThreshold(rag.busquedaUmbral());
                     if (archivo != null && !archivo.isBlank()) {
                         builder.filterExpression(new FilterExpressionBuilder().eq("archivo", archivo).build());
                     }

@@ -130,6 +130,16 @@ docker exec -i -e PGPASSWORD=$POSTGRES_PASSWORD asistente-bi-postgres \
   psql -U bi_admin -d seguridad_social < src/main/resources/db/chat-memory-postgresql.sql
 ```
 
+## Evaluación del RAG
+
+`src/main/resources/evaluacion/preguntas.json` tiene 26 preguntas con el archivo y el artículo donde está la respuesta. El perfil `evaluacion` las lanza contra el índice (solo embeddings, sin el modelo de chat) y muestra, para cada combinación de `topK` y umbral, el porcentaje de preguntas con al menos un fragmento correcto y cuántos fragmentos llegarían al modelo:
+
+```bash
+docker compose --profile evaluacion run --rm app-evaluacion
+```
+
+Con el resultado, fija `ASISTENTE_RAG_TOP_K` y `ASISTENTE_RAG_UMBRAL` en `.env`. Añade preguntas al JSON cuando encuentres respuestas malas en el chat.
+
 ## Pruebas
 
 ```bash

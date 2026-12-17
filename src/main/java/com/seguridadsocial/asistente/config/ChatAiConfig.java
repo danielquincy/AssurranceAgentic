@@ -37,11 +37,11 @@ public class ChatAiConfig {
     }
 
     @Bean
-    DocumentRetriever normativaDocumentRetriever(VectorStore vectorStore) {
+    DocumentRetriever normativaDocumentRetriever(VectorStore vectorStore, RagProperties rag) {
         return VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
-                .topK(8)
-                .similarityThreshold(0.25)
+                .topK(rag.topK())
+                .similarityThreshold(rag.umbral())
                 .build();
     }
 
