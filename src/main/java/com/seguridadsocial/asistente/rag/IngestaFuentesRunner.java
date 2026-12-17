@@ -11,12 +11,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -24,8 +24,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.content.Media;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
-import org.springframework.ai.reader.pdf.config.PdfDocumentReaderConfig;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,9 +42,9 @@ public class IngestaFuentesRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(IngestaFuentesRunner.class);
     private static final int LOTE = 16;
-    private static final Set<String> PDF_SIN_TEXTO = Set.of(
-            "decreto_pension_reducida.pdf",
-            "decreto_reglamento_general_a_la_ley_de_seguridad_social.pdf");
+    /** Una pagina con menos caracteres utiles que esto se considera escaneada. */
+    private static final int MIN_CARACTERES_PAGINA = 80;
+    private static final int DPI_TRANSCRIPCION = 150;
 
     private final FuentesProperties fuentesProperties;
     private final VectorStore vectorStore;
@@ -98,13 +96,13 @@ public class IngestaFuentesRunner implements CommandLineRunner {
                 log.info("Ya indexado: {}", relativo);
                 return;
             }
-            boolean transcripcion = nombre.endsWith(".jpg") || nombre.endsWith(".jpeg") || PDF_SIN_TEXTO.contains(nombre);
-            if (transcripcion && !visionDisponible()) {
-                log.warn("Se omite {}: requiere modelo de vision (OLLAMA_VISION_MODEL=llava)", relativo);
+            boolean imagen = nombre.endsWith(".jpg") || nombre.endsWith(".jpeg");
+            if (imagen && !visionDisponible()) {
+                log.warn("Se omite {}: es una imagen y requiere modelo de vision (OLLAMA_VISION_MODEL)", relativo);
                 return;
             }
-            List<Document> paginas = transcripcion ? transcribir(archivo, relativo) : leerPdf(archivo, relativo);
-            List<Document> trozos = trocear(paginas, relativo, transcripcion);
+            List<Document> paginas = imagen ? transcribirImagen(archivo, relativo) : leerPdf(archivo, relativo);
+            List<Document> trozos = trocear(paginas, relativo);
             if (trozos.isEmpty()) {
                 log.warn("Sin texto util: {}", relativo);
                 return;
@@ -126,46 +124,66 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         return total != null && total > 0;
     }
 
-    private List<Document> leerPdf(Path archivo, String relativo) {
-        PagePdfDocumentReader lector = new PagePdfDocumentReader(
-                new FileSystemResource(archivo),
-                PdfDocumentReaderConfig.defaultConfig());
+    /**
+     * Lee el PDF pagina por pagina. Las paginas con texto extraible se usan tal cual; las que no
+     * tienen texto (escaneadas) se renderizan y se transcriben con el modelo de vision, si hay uno.
+     */
+    private List<Document> leerPdf(Path archivo, String relativo) throws IOException {
         List<Document> paginas = new ArrayList<>();
-        for (Document pagina : lector.get()) {
-            if (pagina.getText() == null || pagina.getText().isBlank()) {
-                continue;
-            }
-            paginas.add(new Document(pagina.getText(), metadata(pagina, relativo, false)));
-        }
-        return paginas;
-    }
-
-    private List<Document> transcribir(Path archivo, String relativo) throws IOException {
-        if (archivo.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            return transcribirPaginas(archivo, relativo);
-        }
-        String texto = pedirTranscripcion(new Media(MimeTypeUtils.IMAGE_JPEG, new FileSystemResource(archivo)));
-        return List.of(documentoTranscrito(texto, relativo, null));
-    }
-
-    private List<Document> transcribirPaginas(Path archivo, String relativo) throws IOException {
-        List<Document> paginas = new ArrayList<>();
+        int escaneadasOmitidas = 0;
         try (PDDocument pdf = Loader.loadPDF(archivo.toFile())) {
-            PDFRenderer renderer = new PDFRenderer(pdf);
+            PDFTextStripper stripper = new PDFTextStripper();
+            PDFRenderer renderer = null;
             int total = pdf.getNumberOfPages();
             for (int indice = 0; indice < total; indice++) {
-                BufferedImage imagen = renderer.renderImageWithDPI(indice, 110);
+                int numero = indice + 1;
+                stripper.setStartPage(numero);
+                stripper.setEndPage(numero);
+                String texto = stripper.getText(pdf);
+                if (tieneTextoUtil(texto)) {
+                    paginas.add(documentoPagina(texto, relativo, numero, false));
+                    continue;
+                }
+                if (!visionDisponible()) {
+                    escaneadasOmitidas++;
+                    continue;
+                }
+                if (renderer == null) {
+                    renderer = new PDFRenderer(pdf);
+                }
+                log.info("Transcribiendo {} pagina {}/{}", relativo, numero, total);
+                BufferedImage imagen = renderer.renderImageWithDPI(indice, DPI_TRANSCRIPCION);
                 ByteArrayOutputStream salida = new ByteArrayOutputStream();
                 ImageIO.write(imagen, "png", salida);
-                log.info("Transcribiendo {} pagina {}/{}", relativo, indice + 1, total);
-                String texto = pedirTranscripcion(new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(salida.toByteArray())));
-                if (texto != null && !texto.isBlank()) {
-                    paginas.add(documentoTranscrito(texto, relativo, indice + 1));
+                String transcrito = pedirTranscripcion(
+                        new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(salida.toByteArray())));
+                if (transcrito != null && !transcrito.isBlank()) {
+                    paginas.add(documentoPagina(transcrito, relativo, numero, true));
                 }
-                pausa(1_200);
             }
         }
+        if (escaneadasOmitidas > 0) {
+            log.warn("{}: {} paginas sin texto se omitieron porque no hay modelo de vision (OLLAMA_VISION_MODEL)",
+                    relativo, escaneadasOmitidas);
+        }
         return paginas;
+    }
+
+    static boolean tieneTextoUtil(String texto) {
+        if (texto == null) {
+            return false;
+        }
+        long utiles = texto.chars().filter(Character::isLetterOrDigit).count();
+        return utiles >= MIN_CARACTERES_PAGINA;
+    }
+
+    private List<Document> transcribirImagen(Path archivo, String relativo) {
+        log.info("Transcribiendo imagen {}", relativo);
+        String texto = pedirTranscripcion(new Media(MimeTypeUtils.IMAGE_JPEG, new FileSystemResource(archivo)));
+        if (texto == null || texto.isBlank()) {
+            return List.of();
+        }
+        return List.of(documentoPagina(texto, relativo, null, true));
     }
 
     private boolean visionDisponible() {
@@ -186,14 +204,14 @@ public class IngestaFuentesRunner implements CommandLineRunner {
                 .content());
     }
 
-    private Document documentoTranscrito(String texto, String relativo, Integer pagina) {
+    private Document documentoPagina(String texto, String relativo, Integer pagina, boolean transcripcion) {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("archivo", relativo);
-        metadata.put("transcripcion", true);
+        metadata.put("transcripcion", transcripcion);
         if (pagina != null) {
             metadata.put("page_number", pagina);
         }
-        return new Document(texto == null ? "" : texto, metadata);
+        return new Document(texto, metadata);
     }
 
     private void agregar(List<Document> trozos) {
@@ -240,30 +258,19 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         }
     }
 
-    private Map<String, Object> metadata(Document documento, String relativo, boolean transcripcion) {
-        Map<String, Object> metadata = new HashMap<>();
-        metadata.put("archivo", relativo);
-        metadata.put("transcripcion", transcripcion);
-        copiarSiEsSimple(metadata, documento, "page_number");
-        copiarSiEsSimple(metadata, documento, "end_page_number");
-        copiarSiEsSimple(metadata, documento, "file_name");
-        return metadata;
-    }
-
-    private void copiarSiEsSimple(Map<String, Object> destino, Document documento, String clave) {
-        Object valor = documento.getMetadata().get(clave);
-        if (valor instanceof String || valor instanceof Number) {
-            destino.put(clave, valor);
-        }
-    }
-
-    private List<Document> trocear(List<Document> paginas, String relativo, boolean transcripcion) {
+    private List<Document> trocear(List<Document> paginas, String relativo) {
         if (paginas.isEmpty()) {
             return List.of();
         }
-        return splitter.apply(paginas).stream()
-                .filter(documento -> documento.getText() != null && !documento.getText().isBlank())
-                .map(documento -> new Document(documento.getText(), metadata(documento, relativo, transcripcion)))
-                .toList();
+        List<Document> trozos = new ArrayList<>();
+        for (Document pagina : paginas) {
+            for (Document trozo : splitter.apply(List.of(pagina))) {
+                if (trozo.getText() == null || trozo.getText().isBlank()) {
+                    continue;
+                }
+                trozos.add(new Document(trozo.getText(), new HashMap<>(pagina.getMetadata())));
+            }
+        }
+        return trozos;
     }
 }
