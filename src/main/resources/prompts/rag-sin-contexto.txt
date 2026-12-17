@@ -1,0 +1,6 @@
+No hay fragmentos de normativa recuperados para esta pregunta.
+Indica que no encontraste texto normativo suficiente. No inventes tablas, SELECT, cifras ni llamadas a herramientas en el texto.
+
+Pregunta: {query}
+
+Respuesta:

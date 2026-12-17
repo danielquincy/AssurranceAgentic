@@ -1,0 +1,78 @@
+server:
+  port: 8080
+
+asistente:
+  fuentes:
+    directorio: ${FUENTES_DIR:./Fuentes}
+
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  application:
+    name: asistente-bi
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:r2dbc:postgresql://localhost:5433/seguridad_social}
+    username: ${DB_USERNAME:bi_readonly}
+    password: ${DB_PASSWORD}
+    pool:
+      initial-size: 2
+      max-size: 10
+      validation-query: SELECT 1
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/seguridad_social}
+    username: ${DB_USERNAME:bi_readonly}
+    password: ${DB_PASSWORD}
+  ai:
+    model:
+      chat: ollama
+      embedding: ollama
+    chat:
+      observations:
+        log-prompt: false
+        log-completion: false
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: never
+    retry:
+      max-attempts: 2
+      on-client-errors: false
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:llama3.2}
+        options:
+          temperature: 0
+      embedding:
+        model: ${OLLAMA_EMBED_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        initialize-schema: false
+        dimensions: 768
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,r2dbc,db,vectorIndex,ollama
+        liveness:
+          include: livenessState
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}

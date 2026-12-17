@@ -1,0 +1,36 @@
+<div class="inicio">
+  <p class="kicker">Pantalla de inicio</p>
+  <h2>Consulta la normativa de la institución</h2>
+  <p class="lead">
+    Escribe como lo harías en una conversación. El asistente responde con los PDF de las fuentes y cita el archivo
+    del que sale cada dato.
+  </p>
+  <div class="capacidades">
+    <article>
+      <p class="numero">01</p>
+      <h3>Normativa</h3>
+      <p>Leyes, decretos y beneficios. La respuesta indica el archivo del que sale la cita.</p>
+    </article>
+    <article>
+      <p class="numero">02</p>
+      <h3>Fuentes</h3>
+      <p>Los PDF originales se pueden abrir en el visor, en la página que cita la respuesta.</p>
+    </article>
+    <article>
+      <p class="numero">03</p>
+      <h3>Historial</h3>
+      <p>Cada consulta se guarda con un título acorde a la pregunta. Puedes fijar las importantes.</p>
+    </article>
+  </div>
+  <h3>Cómo se usa</h3>
+  <ol>
+    <li>Escribe una pregunta abajo o elige un ejemplo.</li>
+    <li>La respuesta se redacta en este panel y el texto se desplaza aquí.</li>
+    <li>Vuelve a una conversación desde la columna izquierda y fíjala si quieres tenerla presente.</li>
+  </ol>
+  <div class="ejemplos">
+    @for (ejemplo of ejemplos; track ejemplo) {
+      <button type="button" class="ejemplo" (click)="elegir(ejemplo)">{{ ejemplo }}</button>
+    }
+  </div>
+</div>

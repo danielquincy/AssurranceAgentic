@@ -1,0 +1,28 @@
+# Secretos locales
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+target/
+*.class
+*.log
+
+# SPA compilada: la genera el Dockerfile (o "npm run build" + copia) a partir de frontend/
+src/main/resources/static/
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+
+# IDE y sistema
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db

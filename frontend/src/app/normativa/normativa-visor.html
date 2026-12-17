@@ -1,0 +1,13 @@
+<div class="visor">
+  <div class="visor-barra">
+    <a routerLink="/normativa">← Catálogo</a>
+    <h2>{{ nombre(archivo()) }}</h2>
+  </div>
+  @if (error()) {
+    <p class="aviso">{{ error() }}</p>
+  } @else if (urlOriginal(); as url) {
+    <section class="panel-original panel-original-solo">
+      <iframe [src]="url" title="Documento original"></iframe>
+    </section>
+  }
+</div>

@@ -1,0 +1,120 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: asistente-bi-postgres
+    environment:
+      POSTGRES_DB: seguridad_social
+      POSTGRES_USER: bi_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_READONLY_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bi_admin -d seguridad_social"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: asistente-bi-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: asistente-bi-ollama-init
+    depends_on:
+      ollama:
+        condition: service_started
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}
+    volumes:
+      - ./docker/ollama/pull-models.sh:/pull-models.sh:ro
+    entrypoint: ["/bin/sh", "/pull-models.sh"]
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: asistente-bi:local
+    container_name: asistente-bi-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      DB_USERNAME: bi_readonly
+      DB_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/seguridad_social
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seguridad_social
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      FUENTES_DIR: /app/Fuentes
+    volumes:
+      - ./Fuentes:/app/Fuentes:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n\" >&3 && cat <&3 | grep -q UP'",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  app-ingest:
+    profiles: ["ingest"]
+    image: asistente-bi:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: asistente-bi-ingest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      DB_USERNAME: bi_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_PROFILES_ACTIVE: ingest
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/seguridad_social
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/seguridad_social
+      SPRING_DATASOURCE_USERNAME: bi_admin
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}
+      FUENTES_DIR: /app/Fuentes
+    volumes:
+      - ./Fuentes:/app/Fuentes:ro
+    restart: "no"
+
+volumes:
+  pgdata:
+  ollama_data:

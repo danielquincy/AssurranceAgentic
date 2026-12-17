@@ -1,0 +1,84 @@
+<div class="app">
+  <header>
+    <button type="button" class="marca" (click)="nueva()">
+      <span class="sello" aria-hidden="true"></span>
+      <span>Asistente de Seguros</span>
+    </button>
+    <a class="texto enlace-header" routerLink="/normativa">Normativa</a>
+    <button type="button" class="texto historial" (click)="columnaAbierta.set(!columnaAbierta())">Conversaciones</button>
+    <button type="button" class="nueva" (click)="nueva()" aria-label="Nueva conversación">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <span>Nueva conversación</span>
+    </button>
+  </header>
+  <div class="cuerpo">
+    <aside [class.abierta]="columnaAbierta()">
+      <p class="nota">Las conversaciones se guardan en este navegador. Fija las que quieras tener a mano.</p>
+      <section>
+        <h2>Fijadas</h2>
+        @if (conversaciones.fijadas().length === 0) {
+          <p class="nota">Todavía no hay conversaciones fijadas.</p>
+        }
+        <ul class="lista">
+          @for (item of conversaciones.fijadas(); track item.id) {
+            <li class="item" [class.activa]="esActiva(item.id)">
+              <a class="abrir" [routerLink]="['/c', item.id]" (click)="cerrarColumna()">{{ item.titulo }}</a>
+              <button type="button" appChincheta [fijada]="item.fijada" (click)="fijar(item.id)"></button>
+              <button type="button" class="mini" [class.peligro]="pendienteQuitar() === item.id" (click)="quitar(item.id)">
+                {{ pendienteQuitar() === item.id ? '¿Quitar?' : 'Quitar' }}
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+      <section>
+        <h2>Recientes</h2>
+        @if (conversaciones.recientes().length === 0) {
+          <p class="nota">Cuando preguntes, la conversación aparecerá aquí con un título tomado de tu consulta.</p>
+        }
+        <ul class="lista">
+          @for (item of conversaciones.recientes(); track item.id) {
+            <li class="item" [class.activa]="esActiva(item.id)">
+              <a class="abrir" [routerLink]="['/c', item.id]" (click)="cerrarColumna()">{{ item.titulo }}</a>
+              <button type="button" appChincheta [fijada]="item.fijada" (click)="fijar(item.id)"></button>
+              <button type="button" class="mini" [class.peligro]="pendienteQuitar() === item.id" (click)="quitar(item.id)">
+                {{ pendienteQuitar() === item.id ? '¿Quitar?' : 'Quitar' }}
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    </aside>
+    <section class="panel" [class.visor-activo]="enVisor()">
+      <router-outlet />
+      @if (!enVisor()) {
+        @if (aviso()) {
+          <p class="aviso">{{ aviso() }}</p>
+        }
+        <form (submit)="$event.preventDefault(); enviar()">
+          <div class="filtro-ley">
+            <label for="filtro-ley">Limitar a esta ley</label>
+            <select id="filtro-ley" [value]="sesion.archivoFiltro() || ''" (change)="alFiltro($event)">
+              <option value="">Todas las leyes</option>
+              @for (ley of leyes(); track ley.archivo) {
+                <option [value]="ley.archivo">{{ nombre(ley.archivo) }}</option>
+              }
+            </select>
+          </div>
+          <textarea
+            [value]="borrador()"
+            maxlength="4000"
+            placeholder="Escribe la pregunta. Enter la envía."
+            (input)="alEscribir($event)"
+            (keydown)="alTecla($event)"
+          ></textarea>
+          <button class="enviar" type="submit" [disabled]="sesion.consultando()">
+            {{ sesion.consultando() ? 'Consultando' : 'Preguntar' }}
+          </button>
+        </form>
+      }
+    </section>
+  </div>
+</div>

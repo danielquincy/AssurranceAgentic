@@ -1,0 +1,33 @@
+<div class="inicio">
+  <p class="kicker">Normativa indexada</p>
+  <h2>Documentos disponibles en el RAG</h2>
+  <p class="lead">
+    Estas son las leyes y decretos indexados. Abre uno para consultar el documento original.
+  </p>
+  @if (cargando()) {
+    <p class="nota">Cargando catálogo…</p>
+  } @else if (error()) {
+    <p class="aviso">{{ error() }}</p>
+  } @else if (documentos().length === 0) {
+    <p class="nota">Todavía no hay documentos indexados. Ejecuta la ingesta con el perfil <code>ingest</code>.</p>
+  } @else {
+    <ul class="lista-normativa">
+      @for (doc of documentos(); track doc.archivo) {
+        <li>
+          <a [routerLink]="['/normativa/ver']" [queryParams]="{ archivo: doc.archivo }">
+            <strong>{{ nombre(doc.archivo) }}</strong>
+            <span>
+              {{ doc.fragmentos }} fragmentos
+              @if (doc.paginaMaxima) {
+                · hasta pág. {{ doc.paginaMaxima }}
+              }
+              @if (doc.transcripcion) {
+                · transcripción
+              }
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</div>

@@ -1,0 +1,48 @@
+@if (conversacion(); as actual) {
+  <div class="barra">
+    <h2>{{ actual.titulo }}</h2>
+    <button type="button" appChincheta [fijada]="actual.fijada" (click)="fijar(actual.id)"></button>
+  </div>
+  <div class="hilo" #hilo>
+    @for (mensaje of actual.mensajes; track $index) {
+      @if (visible(actual, $index)) {
+        <article
+          class="burbuja"
+          [class.usuario]="mensaje.rol === 'usuario'"
+          [class.asistente]="mensaje.rol === 'asistente'"
+          [class.escribiendo]="escribiendo(actual, $index)"
+        >
+          @if (mensaje.rol === 'asistente' && mensaje.estado && escribiendo(actual, $index)) {
+            <p class="estado-stream">{{ mensaje.estado }}</p>
+          }
+          <div
+            class="texto-mensaje"
+            [class.asistente-md]="mensaje.rol === 'asistente'"
+            [innerHTML]="htmlMensaje(mensaje.texto, mensaje.rol)"
+          ></div>
+          @if (mensaje.citas?.length) {
+            <div class="citas">
+              @for (cita of mensaje.citas; track cita.archivo + '-' + cita.pagina + '-' + $index) {
+                <a
+                  class="cita"
+                  [routerLink]="['/normativa/ver']"
+                  [queryParams]="{ archivo: cita.archivo, pagina: cita.pagina || null }"
+                >
+                  {{ nombre(cita.archivo) }}
+                  @if (cita.pagina) {
+                    · pág. {{ cita.pagina }}
+                  }
+                </a>
+              }
+            </div>
+          }
+        </article>
+      }
+    }
+  </div>
+} @else {
+  <div class="vacio-chat">
+    <p>Esta conversación ya no está en el historial.</p>
+    <a routerLink="/">Volver al inicio</a>
+  </div>
+}

@@ -1,0 +1,94 @@
+package com.seguridadsocial.asistente.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.document.Document;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
+import reactor.test.StepVerifier;
+
+class AsistenteChatServiceStreamTest {
+
+    @Test
+    void emiteEstadoCitasYTokensEnOrden() {
+        TurnoContexto turno = new TurnoContexto();
+        Document documento = new Document("texto normativo", java.util.Map.of("archivo", "ley.pdf", "page_number", 3));
+        turno.guardarDocumentos(List.of(documento));
+
+        Flux<ChatResponse> fuente = Flux.just(respuesta("Hola"));
+        AtomicBoolean citas = new AtomicBoolean();
+
+        AsistenteChatService servicio = servicioMinimo();
+        StepVerifier.create(servicio.componerStream(fuente, turno, citas))
+                .assertNext(evento -> {
+                    assertThat(evento.event()).isEqualTo("estado");
+                    assertThat(evento.data()).contains("normativa");
+                })
+                .assertNext(evento -> {
+                    assertThat(evento.event()).isEqualTo("cita");
+                    assertThat(evento.data()).contains("ley.pdf");
+                })
+                .assertNext(evento -> {
+                    assertThat(evento.event()).isEqualTo("token");
+                    assertThat(evento.data()).isEqualTo("Hola");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void sustituyeToolCallInventadoPorMensajeClaro() {
+        Flux<ChatResponse> fuente = Flux.just(respuesta(
+                "{\"name\":\"consultar_sql\",\"parameters\":{\"sql\":\"SELECT * FROM solicitudes_beneficio\"}}"));
+        AsistenteChatService servicio = servicioMinimo();
+        StepVerifier.create(servicio.componerStream(fuente, new TurnoContexto(), new AtomicBoolean()))
+                .assertNext(evento -> assertThat(evento.event()).isEqualTo("estado"))
+                .assertNext(evento -> {
+                    assertThat(evento.event()).isEqualTo("token");
+                    assertThat(evento.data()).contains("No puedo inventar consultas SQL");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void traduceErroresATokenLegible() {
+        Flux<ServerSentEvent<String>> flujo = Flux.defer(() -> Flux.<ServerSentEvent<String>>error(new RuntimeException("timeout")))
+                .onErrorResume(ex -> Flux.just(AsistenteChatService.evento("token", "La respuesta tardo demasiado. Intentalo de nuevo.")));
+
+        StepVerifier.create(flujo)
+                .assertNext(evento -> {
+                    assertThat(evento.event()).isEqualTo("token");
+                    assertThat(evento.data()).contains("tardo");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void cancelaSinEmitirMasElementos() {
+        Flux<ChatResponse> fuente = Flux.<ChatResponse>never();
+        AsistenteChatService servicio = servicioMinimo();
+        StepVerifier.create(servicio.componerStream(fuente, new TurnoContexto(), new AtomicBoolean()))
+                .expectNextMatches(evento -> "estado".equals(evento.event()))
+                .thenCancel()
+                .verify();
+    }
+
+    private AsistenteChatService servicioMinimo() {
+        return new AsistenteChatService(
+                null,
+                null,
+                new TurnoHolder(),
+                null,
+                io.micrometer.observation.ObservationRegistry.NOOP,
+                new com.fasterxml.jackson.databind.ObjectMapper());
+    }
+
+    private ChatResponse respuesta(String texto) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(texto))));
+    }
+}

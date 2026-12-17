@@ -1,0 +1,16 @@
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    username: bi_admin
+    password: ${POSTGRES_PASSWORD}
+  ai:
+    ollama:
+      chat:
+        # Para transcribir PDF/imagen, ejecuta la ingesta con OLLAMA_CHAT_MODEL=llava
+        model: ${OLLAMA_CHAT_MODEL:llama3.2}
+        options:
+          temperature: 0
+    vectorstore:
+      pgvector:
+        initialize-schema: true

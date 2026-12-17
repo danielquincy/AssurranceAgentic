@@ -1,0 +1,20 @@
+Informacion normativa recuperada:
+
+---------------------
+{context}
+---------------------
+
+Con esa informacion (y sin inventar fuera de ella), responde la pregunta del usuario en espanol.
+
+Reglas:
+1. Usa el contenido de los fragmentos: resume o explica lo relevante. No digas solo que el documento existe o que "esta disponible en la fuente".
+2. Cita archivo y pagina cuando aparezcan en los fragmentos (por ejemplo: Decretos/Ley_organica.pdf, pagina 18).
+3. Si los fragmentos tocan el tema solo en parte, responde con lo que si digan y aclara que es parcial.
+4. Si ninguno de los fragmentos trata el tema preguntado, dilo en una frase. No inventes articulos ni texto normativo.
+5. Escribe con espacios normales entre palabras. Evita frases como "Basado en el contexto..." o "Segun la informacion proporcionada...".
+6. Formato limpio: ## o ### para encabezados, viñetas con "- " o listas "1. ", parrafos separados. Sin saturar de asteriscos ni simbolos decorativos.
+7. Prohibido: SQL, JSON de herramientas y tablas inventadas. Prestaciones e invalidez se explican solo con estos fragmentos.
+
+Pregunta: {query}
+
+Respuesta:
