@@ -126,7 +126,6 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             }
             agregar(trozos);
             log.info("Indexado {} en {} fragmentos", relativo, trozos.size());
-            pausa(1_500);
         }
         catch (Exception ex) {
             log.error("No se pudo indexar {}: {}", relativo, ex.getMessage());
@@ -281,7 +280,6 @@ public class IngestaFuentesRunner implements CommandLineRunner {
                 vectorStore.add(lote);
                 return null;
             });
-            pausa(800);
         }
     }
 
@@ -293,19 +291,30 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             }
             catch (RuntimeException ex) {
                 ultimo = ex;
-                if (!esCuota(ex) || intento == 4) {
+                if (!esTransitorio(ex) || intento == 4) {
                     throw ex;
                 }
-                log.warn("Cuota de Gemini alcanzada. Reintento {} tras una espera", intento);
-                pausa(25_000);
+                long espera = 5_000L * intento;
+                log.warn("Ollama no respondio ({}). Reintento {} en {} s", ex.getMessage(), intento, espera / 1000);
+                pausa(espera);
             }
         }
         throw ultimo;
     }
 
-    private boolean esCuota(Throwable error) {
-        String mensaje = error.getMessage() == null ? "" : error.getMessage().toLowerCase(Locale.ROOT);
-        return mensaje.contains("429") || mensaje.contains("quota") || mensaje.contains("rate");
+    /** Errores de red o de carga del modelo en Ollama que suelen resolverse reintentando. */
+    static boolean esTransitorio(Throwable error) {
+        for (Throwable actual = error; actual != null; actual = actual.getCause()) {
+            if (actual instanceof java.io.IOException || actual instanceof java.util.concurrent.TimeoutException) {
+                return true;
+            }
+            String mensaje = actual.getMessage() == null ? "" : actual.getMessage().toLowerCase(Locale.ROOT);
+            if (mensaje.contains("connection refused") || mensaje.contains("timed out") || mensaje.contains("timeout")
+                    || mensaje.contains("503") || mensaje.contains("502") || mensaje.contains("429")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void pausa(long millis) {

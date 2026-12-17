@@ -276,7 +276,14 @@ public class AsistenteChatService {
 
     private String mensajeError(Throwable error) {
         String detalle = error.getMessage() == null ? "" : error.getMessage();
-        if (detalle.contains("400") || detalle.contains("thought_signature") || detalle.contains("INVALID_ARGUMENT")) {
+        String minusculas = detalle.toLowerCase();
+        if (minusculas.contains("connection refused") || minusculas.contains("connectexception")) {
+            return "No pude conectar con el modelo de lenguaje (Ollama). Revisa que este en marcha.";
+        }
+        if (detalle.contains("404") && minusculas.contains("model")) {
+            return "El modelo configurado no esta descargado en Ollama.";
+        }
+        if (detalle.contains("400")) {
             return "El modelo rechazo el turno. Vuelve a formular la pregunta.";
         }
         if (error instanceof java.util.concurrent.TimeoutException || detalle.toLowerCase().contains("timeout")) {

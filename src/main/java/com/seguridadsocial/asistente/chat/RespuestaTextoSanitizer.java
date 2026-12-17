@@ -5,18 +5,21 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Detecta volcados de tool-call o SQL que el modelo escribe como texto visible.
+ * Detecta cuando el modelo escribe como texto visible una llamada a herramienta en JSON o una
+ * consulta SQL inventada. Los modelos pequenos de Ollama lo hacen a veces; esa salida no se
+ * muestra al usuario.
  */
 public final class RespuestaTextoSanitizer {
 
     static final String MENSAJE_BLOQUEADO =
-            "No puedo inventar consultas SQL. Pregunta sobre la normativa de los documentos.";
+            "No pude generar una respuesta valida. Reformula la pregunta sobre la normativa de los documentos.";
 
     private static final String FIN_TABLA =
             "(?=(?i)(?:where|join|limit|group|order|having|on|and|or|left|right|inner|outer|full|union|\\)|;|,|\\s|$))";
 
     private static final Pattern TOOL_JSON = Pattern.compile(
-            "(?is)\\{\\s*\"name\"\\s*:\\s*\"consultar_sql\"|\"parameters\"\\s*:\\s*\\{\\s*\"sql\"");
+            "(?is)\\{\\s*\"name\"\\s*:\\s*\"[a-z_][a-z0-9_]*\"\\s*,\\s*\"(?:parameters|arguments)\"\\s*:"
+                    + "|\"(?:parameters|arguments)\"\\s*:\\s*\\{\\s*\"sql\"");
 
     private static final Pattern SELECT_FROM_TABLA = Pattern.compile(
             "(?is)\\bSELECT\\b.+?\\bFROM\\b\\s+([a-zA-Z_][a-zA-Z0-9_]*)" + FIN_TABLA);
@@ -32,8 +35,7 @@ public final class RespuestaTextoSanitizer {
             return true;
         }
         String compacto = texto.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-        if (compacto.contains("\"name\":\"consultar_sql\"")
-                || compacto.contains("\"parameters\":{\"sql\"")) {
+        if (compacto.contains("\"parameters\":{\"sql\"") || compacto.contains("\"arguments\":{\"sql\"")) {
             return true;
         }
         String normalizado = normalizarSql(texto);

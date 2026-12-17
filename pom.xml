@@ -15,7 +15,7 @@
     <artifactId>asistente-bi</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>asistente-bi</name>
-    <description>Asistente hibrido de normativa y cifras para seguridad social</description>
+    <description>Asistente de consulta de normativa de seguridad social (RAG con Spring AI y Ollama)</description>
 
     <properties>
         <java.version>17</java.version>

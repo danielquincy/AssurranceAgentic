@@ -17,6 +17,14 @@ class RespuestaTextoSanitizerTest {
     }
 
     @Test
+    void detectaCualquierToolCallEscritoComoTexto() {
+        assertTrue(RespuestaTextoSanitizer.esBasura(
+                "{\"name\": \"buscar_en_ley\", \"parameters\": {\"consulta\": \"vejez\"}}"));
+        assertTrue(RespuestaTextoSanitizer.esBasura(
+                "{\"name\":\"listar_leyes\",\"arguments\":{}}"));
+    }
+
+    @Test
     void permiteTextoNormal() {
         assertFalse(RespuestaTextoSanitizer.esBasura(
                 "## Prestaciones\n\n- La ley garantiza cobertura en los términos del régimen."));

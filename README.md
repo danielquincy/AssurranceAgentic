@@ -46,7 +46,7 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 ### Spring AI
 
 - `MessageWindowChatMemory` sobre repositorio JDBC (ventana de 20 mensajes).
-- `RetrievalAugmentationAdvisor` con `VectorStoreDocumentRetriever` (`topK` 4, umbral 0.4). Un post-procesador antepone `archivo` y `page_number` al fragmento.
+- `RetrievalAugmentationAdvisor` con `VectorStoreDocumentRetriever` (`topK` 8, umbral 0.25; la búsqueda del visor usa umbral 0.35). Un post-procesador antepone `archivo` y `page_number` al fragmento.
 - Filtro por ley en la petición con `VectorStoreDocumentRetriever.FILTER_EXPRESSION`.
 - `DocumentRetriever` que captura los documentos del turno para emitir citas SSE.
 - ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `llava`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
@@ -91,7 +91,7 @@ docker compose up -d --build
 
 El `Dockerfile` es multietapa: compila el frontend Angular, lo embebe en el JAR con Maven y ejecuta el resultado sobre una imagen solo JRE. No hace falta compilar nada antes en el equipo. Compose levanta Postgres y Ollama, descarga `llama3.2` + `nomic-embed-text` (`ollama-init`) y arranca el backend en `8080` (Actuator en `8081`). La carpeta `./Fuentes` se monta en el contenedor. Si necesitas visión en la ingesta, define `OLLAMA_VISION_MODEL=llava` y vuelve a ejecutar el init.
 
-3. **Reindexar normativa** (obligatorio al cambiar de Gemini a Ollama, o tras vaciar el índice):
+3. **Reindexar normativa** (desde cero, por ejemplo al cambiar el modelo de embeddings):
 
 ```bash
 docker exec -e PGPASSWORD=$POSTGRES_PASSWORD asistente-bi-postgres \

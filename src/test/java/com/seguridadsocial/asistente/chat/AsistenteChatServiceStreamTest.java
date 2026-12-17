@@ -57,7 +57,7 @@ class AsistenteChatServiceStreamTest {
                 .assertNext(evento -> assertThat(evento.event()).isEqualTo("estado"))
                 .assertNext(evento -> {
                     assertThat(evento.event()).isEqualTo("token");
-                    assertThat(evento.data()).contains("No puedo inventar consultas SQL");
+                    assertThat(evento.data()).isEqualTo(RespuestaTextoSanitizer.MENSAJE_BLOQUEADO);
                 })
                 .verifyComplete();
     }
