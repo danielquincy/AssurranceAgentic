@@ -1,6 +1,7 @@
 export interface Cita {
   archivo: string;
   pagina?: number;
+  articulo?: string;
   extracto?: string;
 }
 

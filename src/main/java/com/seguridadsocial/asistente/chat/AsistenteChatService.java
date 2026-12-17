@@ -240,6 +240,10 @@ public class AsistenteChatService {
         if (pagina != null) {
             cita.put("pagina", pagina);
         }
+        Object articulo = documento.getMetadata().get("articulo");
+        if (articulo != null) {
+            cita.put("articulo", String.valueOf(articulo));
+        }
         String texto = sinEncabezadoFuente(documento.getText());
         cita.put("extracto", texto.length() > 280 ? texto.substring(0, 280) + "…" : texto);
         try {

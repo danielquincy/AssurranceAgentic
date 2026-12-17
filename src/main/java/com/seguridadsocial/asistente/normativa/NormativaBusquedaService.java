@@ -39,6 +39,11 @@ public class NormativaBusquedaService {
                 .map(this::aFragmento);
     }
 
+    private static String articulo(Document documento) {
+        Object valor = documento.getMetadata().get("articulo");
+        return valor == null ? null : String.valueOf(valor);
+    }
+
     private FragmentoNormativa aFragmento(Document documento) {
         Object pagina = documento.getMetadata().get("page_number");
         Integer paginaEntera = null;
@@ -67,6 +72,7 @@ public class NormativaBusquedaService {
                 id,
                 String.valueOf(documento.getMetadata().getOrDefault("archivo", "desconocida")),
                 paginaEntera,
+                articulo(documento),
                 documento.getText(),
                 transcripcion);
     }

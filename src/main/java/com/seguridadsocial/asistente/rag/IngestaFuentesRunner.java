@@ -56,7 +56,14 @@ public class IngestaFuentesRunner implements CommandLineRunner {
     private final VectorStore vectorStore;
     private final JdbcTemplate jdbcTemplate;
     private final ChatClient chatClient;
+    /**
+     * Version del formato del indice. Si cambia la forma de trocear, se sube este numero y la
+     * siguiente ingesta reindexa todos los archivos aunque no hayan cambiado.
+     */
+    static final String VERSION_INDICE = "v2-articulos";
+
     private final TokenTextSplitter splitter = new TokenTextSplitter();
+    private final ArticuloTextSplitter articuloSplitter = new ArticuloTextSplitter(splitter);
     private final String modeloVision;
 
     public IngestaFuentesRunner(
@@ -101,7 +108,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             return;
         }
         try {
-            String hash = sha256(archivo);
+            String hash = VERSION_INDICE + ":" + sha256(archivo);
             EstadoIndice estado = estadoIndice(relativo, hash);
             if (estado == EstadoIndice.AL_DIA) {
                 log.info("Ya indexado y sin cambios: {}", relativo);
@@ -331,6 +338,12 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         if (paginas.isEmpty()) {
             return List.of();
         }
+        List<Document> porArticulo = articuloSplitter.trocear(paginas);
+        if (porArticulo != null) {
+            log.info("{}: troceado por articulos", relativo);
+            return porArticulo;
+        }
+        log.info("{}: sin articulos reconocibles, troceo por tokens", relativo);
         List<Document> trozos = new ArrayList<>();
         for (Document pagina : paginas) {
             for (Document trozo : splitter.apply(List.of(pagina))) {

@@ -60,6 +60,7 @@ public class NormativaCatalogoService {
                         SELECT id::text AS id,
                                metadata->>'archivo' AS archivo,
                                NULLIF(metadata->>'page_number', '')::int AS pagina,
+                               metadata->>'articulo' AS articulo,
                                content AS texto,
                                COALESCE((metadata->>'transcripcion')::boolean, false) AS transcripcion
                         FROM vector_store
@@ -71,6 +72,7 @@ public class NormativaCatalogoService {
                         row.get("id", String.class),
                         row.get("archivo", String.class),
                         row.get("pagina", Integer.class),
+                        row.get("articulo", String.class),
                         row.get("texto", String.class),
                         Boolean.TRUE.equals(row.get("transcripcion", Boolean.class))))
                 .all();

@@ -19,11 +19,17 @@ public class MetadataDocumentPostProcessor implements DocumentPostProcessor {
         for (Document documento : documents) {
             String archivo = String.valueOf(documento.getMetadata().getOrDefault("archivo", "desconocida"));
             Object pagina = documento.getMetadata().get("page_number");
-            String encabezado = pagina == null
-                    ? PREFIJO + archivo + "\n"
-                    : PREFIJO + archivo + ", pagina " + pagina + "\n";
+            Object articulo = documento.getMetadata().get("articulo");
+            StringBuilder encabezado = new StringBuilder(PREFIJO).append(archivo);
+            if (pagina != null) {
+                encabezado.append(", pagina ").append(pagina);
+            }
+            if (articulo != null) {
+                encabezado.append(", articulo ").append(articulo);
+            }
+            encabezado.append('\n');
             String texto = documento.getText() == null ? "" : documento.getText();
-            procesados.add(new Document(encabezado + texto, documento.getMetadata()));
+            procesados.add(new Document(encabezado.toString() + texto, documento.getMetadata()));
         }
         return procesados;
     }
