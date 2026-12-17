@@ -1,7 +1,5 @@
 package com.seguridadsocial.asistente.config;
 
-import com.seguridadsocial.asistente.chat.TurnoHolder;
-import com.seguridadsocial.asistente.rag.CapturandoDocumentRetriever;
 import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -39,13 +37,12 @@ public class ChatAiConfig {
     }
 
     @Bean
-    DocumentRetriever normativaDocumentRetriever(VectorStore vectorStore, TurnoHolder turnoHolder) {
-        DocumentRetriever base = VectorStoreDocumentRetriever.builder()
+    DocumentRetriever normativaDocumentRetriever(VectorStore vectorStore) {
+        return VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
                 .topK(8)
                 .similarityThreshold(0.25)
                 .build();
-        return new CapturandoDocumentRetriever(base, turnoHolder);
     }
 
     @Bean

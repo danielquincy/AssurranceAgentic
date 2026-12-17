@@ -9,6 +9,7 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.http.codec.ServerSentEvent;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
@@ -17,27 +18,33 @@ class AsistenteChatServiceStreamTest {
 
     @Test
     void emiteEstadoCitasYTokensEnOrden() {
-        TurnoContexto turno = new TurnoContexto();
-        Document documento = new Document("texto normativo", java.util.Map.of("archivo", "ley.pdf", "page_number", 3));
-        turno.guardarDocumentos(List.of(documento));
+        Document documento = new Document(
+                "Fuente: ley.pdf, pagina 3\ntexto normativo",
+                java.util.Map.of("archivo", "ley.pdf", "page_number", 3));
+        ChatResponse conDocumentos = ChatResponse.builder()
+                .from(respuesta("Hola"))
+                .metadata(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT, List.of(documento))
+                .build();
 
-        Flux<ChatResponse> fuente = Flux.just(respuesta("Hola"));
+        Flux<ChatResponse> fuente = Flux.just(conDocumentos, respuesta(" mundo"));
         AtomicBoolean citas = new AtomicBoolean();
 
         AsistenteChatService servicio = servicioMinimo();
-        StepVerifier.create(servicio.componerStream(fuente, turno, citas))
+        StepVerifier.create(servicio.componerStream(fuente, citas))
                 .assertNext(evento -> {
                     assertThat(evento.event()).isEqualTo("estado");
                     assertThat(evento.data()).contains("normativa");
                 })
                 .assertNext(evento -> {
                     assertThat(evento.event()).isEqualTo("cita");
-                    assertThat(evento.data()).contains("ley.pdf");
+                    assertThat(evento.data()).contains("ley.pdf").contains("texto normativo");
+                    assertThat(evento.data()).doesNotContain("Fuente:");
                 })
                 .assertNext(evento -> {
                     assertThat(evento.event()).isEqualTo("token");
                     assertThat(evento.data()).isEqualTo("Hola");
                 })
+                .assertNext(evento -> assertThat(evento.data()).isEqualTo(" mundo"))
                 .verifyComplete();
     }
 
@@ -46,7 +53,7 @@ class AsistenteChatServiceStreamTest {
         Flux<ChatResponse> fuente = Flux.just(respuesta(
                 "{\"name\":\"consultar_sql\",\"parameters\":{\"sql\":\"SELECT * FROM solicitudes_beneficio\"}}"));
         AsistenteChatService servicio = servicioMinimo();
-        StepVerifier.create(servicio.componerStream(fuente, new TurnoContexto(), new AtomicBoolean()))
+        StepVerifier.create(servicio.componerStream(fuente, new AtomicBoolean()))
                 .assertNext(evento -> assertThat(evento.event()).isEqualTo("estado"))
                 .assertNext(evento -> {
                     assertThat(evento.event()).isEqualTo("token");
@@ -72,7 +79,7 @@ class AsistenteChatServiceStreamTest {
     void cancelaSinEmitirMasElementos() {
         Flux<ChatResponse> fuente = Flux.<ChatResponse>never();
         AsistenteChatService servicio = servicioMinimo();
-        StepVerifier.create(servicio.componerStream(fuente, new TurnoContexto(), new AtomicBoolean()))
+        StepVerifier.create(servicio.componerStream(fuente, new AtomicBoolean()))
                 .expectNextMatches(evento -> "estado".equals(evento.event()))
                 .thenCancel()
                 .verify();
@@ -82,7 +89,6 @@ class AsistenteChatServiceStreamTest {
         return new AsistenteChatService(
                 null,
                 null,
-                new TurnoHolder(),
                 null,
                 io.micrometer.observation.ObservationRegistry.NOOP,
                 new com.fasterxml.jackson.databind.ObjectMapper());

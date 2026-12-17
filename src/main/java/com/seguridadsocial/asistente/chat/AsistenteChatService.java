@@ -3,6 +3,7 @@ package com.seguridadsocial.asistente.chat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.seguridadsocial.asistente.normativa.NormativaCatalogoService;
+import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
@@ -20,6 +21,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -36,7 +38,6 @@ public class AsistenteChatService {
 
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
-    private final TurnoHolder turnoHolder;
     private final NormativaCatalogoService catalogoService;
     private final ObservationRegistry observationRegistry;
     private final ObjectMapper objectMapper;
@@ -44,13 +45,11 @@ public class AsistenteChatService {
     public AsistenteChatService(
             @Qualifier("asistenteChatClient") ChatClient chatClient,
             ChatMemory chatMemory,
-            TurnoHolder turnoHolder,
             NormativaCatalogoService catalogoService,
             ObservationRegistry observationRegistry,
             ObjectMapper objectMapper) {
         this.chatClient = chatClient;
         this.chatMemory = chatMemory;
-        this.turnoHolder = turnoHolder;
         this.catalogoService = catalogoService;
         this.observationRegistry = observationRegistry;
         this.objectMapper = objectMapper;
@@ -58,8 +57,6 @@ public class AsistenteChatService {
 
     public Flux<ServerSentEvent<String>> responder(ChatSolicitud solicitud) {
         return Flux.defer(() -> {
-                    TurnoContexto turno = new TurnoContexto();
-                    turnoHolder.bind(turno);
                     Observation observation = Observation.createNotStarted("asistente.respuesta", observationRegistry)
                             .start();
                     AtomicBoolean citasEmitidas = new AtomicBoolean();
@@ -76,7 +73,7 @@ public class AsistenteChatService {
 
                     Flux<ServerSentEvent<String>> inicio = Flux.just(evento("estado", "Buscando en la normativa"));
                     Flux<ServerSentEvent<String>> respuesta = streamModelo(
-                            solicitud, turno, citasEmitidas, acumuladoVisible, textoBloqueado);
+                            solicitud, citasEmitidas, acumuladoVisible, textoBloqueado);
 
                     return inicio.concatWith(respuesta)
                             .timeout(Duration.ofSeconds(180))
@@ -88,7 +85,6 @@ public class AsistenteChatService {
                             .doFinally(signal -> {
                                 observation.lowCardinalityKeyValue("resultado", error.get() ? "error" : "ok");
                                 observation.stop();
-                                turnoHolder.unbind();
                             });
                 })
                 .subscribeOn(Schedulers.boundedElastic())
@@ -97,18 +93,16 @@ public class AsistenteChatService {
 
     Flux<ServerSentEvent<String>> componerStream(
             Flux<ChatResponse> fuente,
-            TurnoContexto turno,
             AtomicBoolean citasEmitidas) {
         StringBuilder acumulado = new StringBuilder();
         AtomicBoolean bloqueado = new AtomicBoolean();
         return Flux.just(evento("estado", "Buscando en la normativa"))
                 .concatWith(fuente.concatMap(respuesta -> eventosDeRespuesta(
-                        respuesta, turno, citasEmitidas, acumulado, bloqueado)));
+                        respuesta, citasEmitidas, acumulado, bloqueado)));
     }
 
     private Flux<ServerSentEvent<String>> streamModelo(
             ChatSolicitud solicitud,
-            TurnoContexto turno,
             AtomicBoolean citasEmitidas,
             StringBuilder acumuladoVisible,
             AtomicBoolean textoBloqueado) {
@@ -126,18 +120,18 @@ public class AsistenteChatService {
         return spec.stream()
                 .chatResponse()
                 .concatMap(respuesta -> eventosDeRespuesta(
-                        respuesta, turno, citasEmitidas, acumuladoVisible, textoBloqueado));
+                        respuesta, citasEmitidas, acumuladoVisible, textoBloqueado));
     }
 
     private Flux<ServerSentEvent<String>> eventosDeRespuesta(
             ChatResponse respuesta,
-            TurnoContexto turno,
             AtomicBoolean citasEmitidas,
             StringBuilder acumuladoVisible,
             AtomicBoolean textoBloqueado) {
         List<ServerSentEvent<String>> eventos = new ArrayList<>();
-        if (citasEmitidas.compareAndSet(false, true)) {
-            for (Document documento : turno.documentos()) {
+        List<Document> documentos = documentosRecuperados(respuesta);
+        if (!documentos.isEmpty() && citasEmitidas.compareAndSet(false, true)) {
+            for (Document documento : documentos) {
                 eventos.add(evento("cita", jsonCita(documento)));
             }
         }
@@ -159,6 +153,27 @@ public class AsistenteChatService {
             }
         }
         return Flux.fromIterable(eventos);
+    }
+
+    /**
+     * El RetrievalAugmentationAdvisor deja en los metadatos de cada ChatResponse los documentos
+     * recuperados para el turno. Se leen de ahi, sin depender del hilo que ejecuto la busqueda.
+     */
+    static List<Document> documentosRecuperados(ChatResponse respuesta) {
+        if (respuesta == null || respuesta.getMetadata() == null) {
+            return List.of();
+        }
+        Object valor = respuesta.getMetadata().get(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT);
+        if (!(valor instanceof List<?> lista)) {
+            return List.of();
+        }
+        List<Document> documentos = new ArrayList<>();
+        for (Object elemento : lista) {
+            if (elemento instanceof Document documento) {
+                documentos.add(documento);
+            }
+        }
+        return documentos;
     }
 
     private void sembrarMemoria(ChatSolicitud solicitud) {
@@ -215,7 +230,7 @@ public class AsistenteChatService {
         if (pagina != null) {
             cita.put("pagina", pagina);
         }
-        String texto = documento.getText() == null ? "" : documento.getText();
+        String texto = sinEncabezadoFuente(documento.getText());
         cita.put("extracto", texto.length() > 280 ? texto.substring(0, 280) + "…" : texto);
         try {
             return objectMapper.writeValueAsString(cita);
@@ -223,6 +238,18 @@ public class AsistenteChatService {
         catch (JsonProcessingException ex) {
             return "{\"archivo\":\"desconocida\",\"extracto\":\"\"}";
         }
+    }
+
+    /** Quita la linea "Fuente: ..." que antepone MetadataDocumentPostProcessor para el modelo. */
+    static String sinEncabezadoFuente(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        if (texto.startsWith(MetadataDocumentPostProcessor.PREFIJO)) {
+            int salto = texto.indexOf('\n');
+            return salto < 0 ? "" : texto.substring(salto + 1);
+        }
+        return texto;
     }
 
     static ServerSentEvent<String> evento(String nombre, String datos) {
