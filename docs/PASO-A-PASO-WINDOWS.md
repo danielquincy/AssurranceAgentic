@@ -34,27 +34,36 @@ git log --oneline -1
 
 ## Paso 3. Configurar el `.env`
 
+En este paso hay dos partes distintas. **No mezcles su contenido:** el `.env` solo admite líneas `NOMBRE=valor`, sin comandos.
+
+**3.1. En la terminal de PowerShell**, crea el archivo y ábrelo:
+
 ```powershell
 Copy-Item .env.example .env
 notepad .env
 ```
 
-Completa como mínimo:
+**3.2. Dentro del Bloc de notas (archivo `.env`)**, completa estas líneas. Ya existen en el archivo; solo cambia el valor después del `=`:
 
-```
+```ini
 POSTGRES_PASSWORD=una-clave-admin
 DB_PASSWORD=una-clave-lectura
 ACTUATOR_PASSWORD=una-clave-monitoreo
 OLLAMA_VISION_MODEL=llava
 ```
 
-Guarda el archivo. Para los pasos siguientes, deja la clave de Actuator en una variable de PowerShell:
+Reglas del `.env`: una variable por línea, sin espacios alrededor del `=` y sin comillas. Las líneas que empiezan con `#` son comentarios. Guarda y cierra el Bloc de notas.
+
+**3.3. De vuelta en PowerShell (no en el `.env`)**, guarda la misma clave de Actuator en una variable de la sesión. La usarás en el paso 10:
 
 ```powershell
 $clave = "una-clave-monitoreo"
+docker compose config --quiet
 ```
 
-**Esperado:** `docker compose config --quiet` termina sin mostrar errores.
+**Esperado:** `docker compose config --quiet` termina sin mostrar nada. Si aparece `failed to read ... .env: line N`, abre el `.env` y corrige o borra esa línea.
+
+> Si cierras PowerShell, vuelve a ejecutar `$clave = "..."` antes del paso 10.
 
 ## Paso 4. (Recomendado) Quitar el PDF duplicado
 
@@ -249,6 +258,7 @@ Los datos (índice y modelos) se conservan en los volúmenes. Para borrarlo todo
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
 | `ollama-init` o `postgres` fallan con `\r: not found` o `bad interpreter` | Los `.sh` se descargaron con finales de línea de Windows | Vuelve a clonar. El repositorio ya fuerza LF en los `.sh` con `.gitattributes`. También puedes ejecutar `git rm --cached -r . ; git reset --hard` |
+| `failed to read ... .env: line N: unexpected character` | Hay un comando o un texto que no es `NOMBRE=valor` en esa línea del `.env` | Borra o corrige esa línea. Los comandos como `$clave = ...` van en PowerShell, no en el `.env` |
 | `password authentication failed` | Cambiaste las claves del `.env` después de crear el volumen | `docker compose down -v` y repite desde el paso 6 (se pierde el índice) |
 | La ingesta dice `Se omite ... requiere modelo de vision` | `OLLAMA_VISION_MODEL` está vacío | Revisa el `.env` y repite los pasos 6 y 7 |
 | El chat tarda mucho o da timeout | CPU lenta o poca RAM para el modelo | Dale más memoria a Docker o usa un modelo más pequeño |
