@@ -4,7 +4,7 @@ Asistente de normativa para seguridad social. La petición de chat no arma el pr
 
 El modelo corre en **Ollama (Docker)**, sin dependencia de APIs externas.
 
-Guía paso a paso para levantar, cargar la normativa y probar todo: [docs/PRUEBAS.md](docs/PRUEBAS.md).
+Para probarla en Windows paso a paso: [docs/PASO-A-PASO-WINDOWS.md](docs/PASO-A-PASO-WINDOWS.md). Detalle técnico de cada proceso: [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
 ## Flujo compuesto
 

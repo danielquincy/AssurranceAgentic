@@ -1,0 +1,4 @@
+# Los scripts que se ejecutan dentro de contenedores Linux deben conservar LF,
+# aunque Git para Windows convierta el resto a CRLF.
+*.sh text eol=lf
+Dockerfile text eol=lf
