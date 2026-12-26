@@ -1,5 +1,6 @@
 package com.seguridadsocial.asistente.agente;
 
+import com.seguridadsocial.asistente.rag.BuscadorHibrido;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,9 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -26,15 +24,18 @@ import org.springframework.util.StringUtils;
 public class NormativaHerramientas {
 
     private static final Logger log = LoggerFactory.getLogger(NormativaHerramientas.class);
+    private static final int MAX_RESULTADOS = 5;
+    /** Por debajo, la consulta es ajena a la normativa y no debe recibir fragmentos de relleno. */
+    private static final double UMBRAL = 0.65;
     private static final int MAX_TEXTO = 1_500;
     private static final int MAX_ARTICULO = 6_000;
 
     private final JdbcTemplate jdbcTemplate;
-    private final VectorStore vectorStore;
+    private final BuscadorHibrido buscador;
 
-    public NormativaHerramientas(JdbcTemplate jdbcTemplate, VectorStore vectorStore) {
+    public NormativaHerramientas(JdbcTemplate jdbcTemplate, BuscadorHibrido buscador) {
         this.jdbcTemplate = jdbcTemplate;
-        this.vectorStore = vectorStore;
+        this.buscador = buscador;
     }
 
     public record Normativa(String archivo, long fragmentos, Integer paginas) {
@@ -77,14 +78,9 @@ public class NormativaHerramientas {
         if (!StringUtils.hasText(consulta)) {
             return List.of();
         }
-        SearchRequest.Builder peticion = SearchRequest.builder().query(consulta).topK(5).similarityThreshold(0.2);
         String resuelto = StringUtils.hasText(archivo) ? resolverArchivo(archivo) : null;
-        if (resuelto != null) {
-            peticion.filterExpression(new FilterExpressionBuilder().eq("archivo", resuelto).build());
-        }
-        List<Document> documentos = vectorStore.similaritySearch(peticion.build());
         List<Resultado> resultados = new ArrayList<>();
-        for (Document documento : documentos == null ? List.<Document>of() : documentos) {
+        for (Document documento : buscador.buscar(consulta, resuelto, MAX_RESULTADOS, UMBRAL)) {
             Map<String, Object> metadata = documento.getMetadata();
             resultados.add(new Resultado(
                     String.valueOf(metadata.getOrDefault("archivo", "")),

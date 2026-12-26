@@ -1,5 +1,5 @@
 No hay fragmentos de normativa recuperados para esta pregunta.
-Indica que no encontraste texto normativo suficiente. No inventes tablas, SELECT, cifras ni llamadas a herramientas en el texto.
+Si preguntan que leyes, decretos o documentos hay, llama a listar_normativas y muestra la lista completa. Si piden un articulo o una ley concreta, usa la herramienta correspondiente. En cualquier otro caso, indica en una frase que no encontraste texto normativo sobre eso. No respondas con conocimientos generales: nada de recetas, consejos ni datos ajenos a la normativa, aunque te los pidan. No inventes tablas, SELECT, cifras ni llamadas a herramientas en el texto.
 
 Pregunta: {query}
 

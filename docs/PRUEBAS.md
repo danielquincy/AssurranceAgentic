@@ -111,11 +111,11 @@ Debe haber 14 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos
 docker compose --profile evaluacion run --rm app-evaluacion
 ```
 
-Muestra el detalle por pregunta (`OK` o `NO`, posición y similitud) y una tabla de acierto por `topK` y umbral. Elige la combinación con más acierto y menos fragmentos, y ponla en `.env`:
+Muestra el detalle por pregunta (`OK` o `NO`, posición) y una tabla de acierto por `topK` y umbral. Elige la combinación con más acierto y menos fragmentos, y ponla en `.env`:
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.3
+ASISTENTE_RAG_UMBRAL=0.65
 ```
 
 Después: `docker compose up -d app`. Cuando una respuesta del chat sea mala, añade esa pregunta a `src/main/resources/evaluacion/preguntas.json` con el archivo y el artículo correctos.

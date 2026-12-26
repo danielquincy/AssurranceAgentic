@@ -3,7 +3,9 @@ package com.seguridadsocial.asistente.chat;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.seguridadsocial.asistente.normativa.NormativaCatalogoService;
+import com.seguridadsocial.asistente.rag.BuscadorHibrido;
 import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
+import com.seguridadsocial.asistente.rag.SeguimientoQueryTransformer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -22,6 +25,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.Query;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
@@ -41,9 +45,19 @@ public class AsistenteChatService {
     static final String AVISO_RECORTADA =
             "\n\nLa respuesta se corto por su longitud. Haz una pregunta mas concreta para ver el resto.";
 
+    static final String FUERA_DE_TEMA =
+            "No encontre nada sobre eso en la normativa disponible. Preguntame por pensiones, cotizaciones, "
+                    + "riesgos profesionales, beneficios de jubilados, seguros u otro tema de las leyes cargadas.";
+
+    /** Preguntas sobre los propios documentos: no se parecen a ningun articulo y las resuelven las herramientas. */
+    private static final Pattern SOBRE_DOCUMENTOS = Pattern.compile(
+            "(?iu)\\b(?:ley|leyes|decretos?|reglamentos?|normas?|normativas?|documentos?|archivos?|art[ií]culos?)\\b");
+
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
     private final NormativaCatalogoService catalogoService;
+    private final BuscadorHibrido buscador;
+    private final SeguimientoQueryTransformer seguimiento = new SeguimientoQueryTransformer();
     private final ObservationRegistry observationRegistry;
     private final ObjectMapper objectMapper;
 
@@ -51,11 +65,13 @@ public class AsistenteChatService {
             @Qualifier("asistenteChatClient") ChatClient chatClient,
             ChatMemory chatMemory,
             NormativaCatalogoService catalogoService,
+            BuscadorHibrido buscador,
             ObservationRegistry observationRegistry,
             ObjectMapper objectMapper) {
         this.chatClient = chatClient;
         this.chatMemory = chatMemory;
         this.catalogoService = catalogoService;
+        this.buscador = buscador;
         this.observationRegistry = observationRegistry;
         this.objectMapper = objectMapper;
     }
@@ -80,8 +96,11 @@ public class AsistenteChatService {
                     Flux<ServerSentEvent<String>> respuesta = archivoFiltro(solicitud.archivo())
                             .map(Optional::of)
                             .defaultIfEmpty(Optional.empty())
-                            .flatMapMany(archivo -> streamModelo(
-                                    solicitud, archivo.orElse(null), citasEmitidas, acumuladoVisible, textoBloqueado));
+                            .publishOn(Schedulers.boundedElastic())
+                            .flatMapMany(archivo -> fueraDeTema(solicitud, archivo.orElse(null))
+                                    ? Flux.just(evento("token", FUERA_DE_TEMA))
+                                    : streamModelo(solicitud, archivo.orElse(null), citasEmitidas,
+                                            acumuladoVisible, textoBloqueado));
 
                     return inicio.concatWith(respuesta)
                             .timeout(Duration.ofSeconds(180))
@@ -97,6 +116,21 @@ public class AsistenteChatService {
                 })
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(ex -> Flux.just(evento("token", mensajeError(ex))));
+    }
+
+    /**
+     * Los modelos pequenos contestan con conocimientos generales aunque se les prohiba. Si ningun
+     * fragmento trata la pregunta se responde aqui, sin llamar al modelo.
+     */
+    boolean fueraDeTema(ChatSolicitud solicitud, String archivo) {
+        if (SOBRE_DOCUMENTOS.matcher(solicitud.pregunta()).find()) {
+            return false;
+        }
+        Query consulta = Query.builder()
+                .text(solicitud.pregunta())
+                .history(chatMemory.get(solicitud.conversacionId()))
+                .build();
+        return !buscador.hayNormativaSobre(seguimiento.transform(consulta).text(), archivo);
     }
 
     Flux<ServerSentEvent<String>> componerStream(

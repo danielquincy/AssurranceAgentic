@@ -2,6 +2,7 @@ package com.seguridadsocial.asistente.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.seguridadsocial.asistente.rag.BuscadorHibrido;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,32 @@ class AsistenteChatServiceStreamTest {
     }
 
     @Test
+    void unaPreguntaAjenaNoLlegaAlModelo() {
+        BuscadorHibrido buscador = org.mockito.Mockito.mock(BuscadorHibrido.class);
+        AsistenteChatService servicio = new AsistenteChatService(
+                null,
+                org.mockito.Mockito.mock(org.springframework.ai.chat.memory.ChatMemory.class),
+                null,
+                buscador,
+                io.micrometer.observation.ObservationRegistry.NOOP,
+                new com.fasterxml.jackson.databind.ObjectMapper());
+        org.mockito.Mockito.when(buscador.hayNormativaSobre("¿Qué es la pensión de vejez?", null)).thenReturn(true);
+
+        assertThat(servicio.fueraDeTema(solicitud("¿Cómo se prepara un pastel?"), null)).isTrue();
+        assertThat(servicio.fueraDeTema(solicitud("¿Qué es la pensión de vejez?"), null)).isFalse();
+        assertThat(servicio.fueraDeTema(solicitud("¿Qué leyes tienes disponibles?"), null)).isFalse();
+
+        StepVerifier.create(servicio.responder(solicitud("¿Cómo se prepara un pastel?")).map(ServerSentEvent::data))
+                .expectNextCount(1)
+                .expectNext(AsistenteChatService.FUERA_DE_TEMA)
+                .verifyComplete();
+    }
+
+    private static ChatSolicitud solicitud(String pregunta) {
+        return new ChatSolicitud(pregunta, "c1", null, null);
+    }
+
+    @Test
     void sustituyeToolCallInventadoPorMensajeClaro() {
         Flux<ChatResponse> fuente = Flux.just(respuesta(
                 "{\"name\":\"consultar_sql\",\"parameters\":{\"sql\":\"SELECT * FROM solicitudes_beneficio\"}}"));
@@ -112,6 +139,7 @@ class AsistenteChatServiceStreamTest {
 
     private AsistenteChatService servicioMinimo() {
         return new AsistenteChatService(
+                null,
                 null,
                 null,
                 null,

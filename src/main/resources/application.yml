@@ -14,8 +14,8 @@ asistente:
     herramientas: ${ASISTENTE_HERRAMIENTAS:true}
   rag:
     # Ajustar con el perfil "evaluacion" (ver README)
-    top-k: ${ASISTENTE_RAG_TOP_K:8}
-    umbral: ${ASISTENTE_RAG_UMBRAL:0.25}
+    top-k: ${ASISTENTE_RAG_TOP_K:6}
+    umbral: ${ASISTENTE_RAG_UMBRAL:0.65}
     busqueda-top-k: 8
     busqueda-umbral: 0.35
 

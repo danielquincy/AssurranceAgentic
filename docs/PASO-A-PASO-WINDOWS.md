@@ -141,14 +141,14 @@ docker compose --profile evaluacion run --rm app-evaluacion
 ```
 
 **Esperado:**
-- Una lista de 26 preguntas marcadas `OK` o `NO`, con su posición y similitud.
+- Una lista de 26 preguntas marcadas `OK` o `NO`, con su posición.
 - Una tabla de acierto por `topK` y umbral.
 
 Elige la celda con más acierto y menos fragmentos. Lo ideal es un acierto del 80 % o más con un `topK` entre 4 y 8. Ponla en `.env`, por ejemplo:
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.3
+ASISTENTE_RAG_UMBRAL=0.65
 ```
 
 ## Paso 10. Arrancar la aplicación y revisar Actuator

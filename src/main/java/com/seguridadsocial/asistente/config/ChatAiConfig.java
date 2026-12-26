@@ -1,7 +1,9 @@
 package com.seguridadsocial.asistente.config;
 
 import com.seguridadsocial.asistente.agente.NormativaHerramientas;
+import com.seguridadsocial.asistente.rag.BuscadorHibrido;
 import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
+import com.seguridadsocial.asistente.rag.SeguimientoQueryTransformer;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -10,9 +12,6 @@ import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
-import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
-import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -38,23 +37,15 @@ public class ChatAiConfig {
     }
 
     @Bean
-    DocumentRetriever normativaDocumentRetriever(VectorStore vectorStore, RagProperties rag) {
-        return VectorStoreDocumentRetriever.builder()
-                .vectorStore(vectorStore)
-                .topK(rag.topK())
-                .similarityThreshold(rag.umbral())
-                .build();
-    }
-
-    @Bean
     RetrievalAugmentationAdvisor retrievalAugmentationAdvisor(
-            DocumentRetriever normativaDocumentRetriever,
+            BuscadorHibrido buscador,
             @Value("classpath:prompts/rag-contexto.txt") Resource ragContexto,
             @Value("classpath:prompts/rag-sin-contexto.txt") Resource ragSinContexto) throws IOException {
         String conContexto = StreamUtils.copyToString(ragContexto.getInputStream(), StandardCharsets.UTF_8);
         String sinContexto = StreamUtils.copyToString(ragSinContexto.getInputStream(), StandardCharsets.UTF_8);
         return RetrievalAugmentationAdvisor.builder()
-                .documentRetriever(normativaDocumentRetriever)
+                .queryTransformers(new SeguimientoQueryTransformer())
+                .documentRetriever(buscador)
                 .documentPostProcessors(new MetadataDocumentPostProcessor())
                 .queryAugmenter(ContextualQueryAugmenter.builder()
                         .allowEmptyContext(true)
