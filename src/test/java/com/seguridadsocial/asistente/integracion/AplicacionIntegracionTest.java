@@ -90,6 +90,14 @@ class AplicacionIntegracionTest {
     }
 
     @Test
+    void ollamaNoUsaElClienteQueCortaALosDiezSegundos(
+            @org.springframework.beans.factory.annotation.Autowired
+            org.springframework.web.client.RestClient.Builder builder) {
+        org.assertj.core.api.Assertions.assertThat(org.springframework.test.util.ReflectionTestUtils.getField(builder, "requestFactory"))
+                .isInstanceOf(org.springframework.http.client.JdkClientHttpRequestFactory.class);
+    }
+
+    @Test
     void livenessEsPublico() {
         gestion().get().uri("/actuator/health/liveness").exchange()
                 .expectStatus().isOk()

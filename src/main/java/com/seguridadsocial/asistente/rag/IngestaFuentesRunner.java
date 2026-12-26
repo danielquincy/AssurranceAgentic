@@ -70,7 +70,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
      * Version del formato del indice. Si cambia la forma de trocear, se sube este numero y la
      * siguiente ingesta reindexa todos los archivos aunque no hayan cambiado.
      */
-    static final String VERSION_INDICE = "v3-transcripcion";
+    static final String VERSION_INDICE = "v4-capitulos";
 
     private final TokenTextSplitter splitter = new TokenTextSplitter();
     private final ArticuloTextSplitter articuloSplitter = new ArticuloTextSplitter(splitter);

@@ -14,18 +14,43 @@ import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Scope;
 import org.springframework.core.io.Resource;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.StreamUtils;
+import org.springframework.web.client.RestClient;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 @Configuration
 public class ChatAiConfig {
+
+    /**
+     * Cliente HTTP para Ollama (embeddings y chat sin streaming). En una aplicacion reactiva Spring
+     * Boot no crea este bean ni aplica spring.http.client.*, y se acaba usando Reactor Netty con un
+     * corte de 10 segundos, menos de lo que puede tardar Ollama en cargar un modelo. La ingesta no
+     * es web y usa el de Spring Boot.
+     */
+    @Bean
+    @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
+    RestClient.Builder restClientBuilder(
+            @Value("${spring.http.client.connect-timeout:10s}") Duration conexion,
+            @Value("${spring.http.client.read-timeout:5m}") Duration lectura) {
+        JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(conexion).build());
+        fabrica.setReadTimeout(lectura);
+        return RestClient.builder().requestFactory(fabrica);
+    }
 
     @Bean
     @Primary

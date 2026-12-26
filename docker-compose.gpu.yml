@@ -1,0 +1,14 @@
+# Ollama con tarjeta NVIDIA (controlador 550 o superior). Se activa en .env con COMPOSE_FILE.
+services:
+  ollama:
+    environment:
+      # CUDA compila los modelos para la tarjeta la primera vez (1 o 2 minutos). Se guarda en el
+      # volumen para no repetirlo cada vez que se recrea el contenedor.
+      CUDA_CACHE_PATH: /root/.ollama/cuda-cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
