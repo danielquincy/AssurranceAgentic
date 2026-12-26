@@ -64,6 +64,11 @@ spring:
         model: ${OLLAMA_CHAT_MODEL:llama3.2}
         options:
           temperature: 0
+          # Tope de tokens por respuesta: sin el, un modelo pequeno puede repetirse sin fin y dejar
+          # ocupado Ollama para los demas.
+          num-predict: ${OLLAMA_MAX_TOKENS:700}
+          # Deben caber los fragmentos del RAG, las herramientas, el historial y la respuesta.
+          num-ctx: ${OLLAMA_CONTEXTO:8192}
       embedding:
         model: ${OLLAMA_EMBED_MODEL:nomic-embed-text}
     vectorstore:

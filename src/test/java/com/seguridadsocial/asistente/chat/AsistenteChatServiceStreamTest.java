@@ -61,6 +61,19 @@ class AsistenteChatServiceStreamTest {
     }
 
     @Test
+    void avisaCuandoLaRespuestaAlcanzaElLimite() {
+        ChatResponse ultima = new ChatResponse(List.of(new Generation(
+                new AssistantMessage(" fin"),
+                org.springframework.ai.chat.metadata.ChatGenerationMetadata.builder().finishReason("length").build())));
+        StepVerifier.create(servicioMinimo()
+                        .componerStream(Flux.just(respuesta("texto"), ultima), new AtomicBoolean())
+                        .filter(evento -> "token".equals(evento.event()))
+                        .map(ServerSentEvent::data))
+                .expectNext("texto", " fin", AsistenteChatService.AVISO_RECORTADA)
+                .verifyComplete();
+    }
+
+    @Test
     void sustituyeToolCallInventadoPorMensajeClaro() {
         Flux<ChatResponse> fuente = Flux.just(respuesta(
                 "{\"name\":\"consultar_sql\",\"parameters\":{\"sql\":\"SELECT * FROM solicitudes_beneficio\"}}"));

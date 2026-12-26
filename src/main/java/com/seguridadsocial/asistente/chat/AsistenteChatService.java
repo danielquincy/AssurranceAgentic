@@ -38,6 +38,9 @@ public class AsistenteChatService {
 
     private static final Logger log = LoggerFactory.getLogger(AsistenteChatService.class);
 
+    static final String AVISO_RECORTADA =
+            "\n\nLa respuesta se corto por su longitud. Haz una pregunta mas concreta para ver el resto.";
+
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
     private final NormativaCatalogoService catalogoService;
@@ -158,6 +161,9 @@ public class AsistenteChatService {
                 eventos.add(evento("token", texto));
             }
         }
+        if (recortada(respuesta) && !textoBloqueado.get()) {
+            eventos.add(evento("token", AVISO_RECORTADA));
+        }
         return Flux.fromIterable(eventos);
     }
 
@@ -269,6 +275,12 @@ public class AsistenteChatService {
 
     static ServerSentEvent<String> evento(String nombre, String datos) {
         return ServerSentEvent.<String>builder().event(nombre).data(datos).build();
+    }
+
+    /** Ollama termina con "length" cuando alcanza num-predict. */
+    private static boolean recortada(ChatResponse respuesta) {
+        return respuesta.getResult() != null && respuesta.getResult().getMetadata() != null
+                && "length".equalsIgnoreCase(respuesta.getResult().getMetadata().getFinishReason());
     }
 
     private String texto(ChatResponse respuesta) {
