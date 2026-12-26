@@ -1,4 +1,8 @@
 spring:
+  http:
+    client:
+      # Transcribir una pagina escaneada en CPU puede tardar varios minutos.
+      read-timeout: 20m
   main:
     web-application-type: none
   datasource:
@@ -16,6 +20,6 @@ spring:
 
 asistente:
   ingesta:
-    # Modelo multimodal de Ollama (por ejemplo llava) para transcribir PDF escaneados e imagenes.
+    # Modelo multimodal de Ollama (por ejemplo glm-ocr) para transcribir PDF escaneados e imagenes.
     # Si queda vacio, esos archivos se omiten en la ingesta.
     modelo-vision: ${OLLAMA_VISION_MODEL:}

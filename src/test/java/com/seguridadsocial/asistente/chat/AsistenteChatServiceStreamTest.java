@@ -49,6 +49,18 @@ class AsistenteChatServiceStreamTest {
     }
 
     @Test
+    void conservaLosTokensQueSoloTienenEspacios() {
+        Flux<ChatResponse> fuente = Flux.just(
+                respuesta("## Edad"), respuesta("\n\n"), respuesta("Son"), respuesta(" "), respuesta("60"));
+        StepVerifier.create(servicioMinimo().componerStream(fuente, new AtomicBoolean())
+                        .filter(evento -> "token".equals(evento.event()))
+                        .map(ServerSentEvent::data)
+                        .reduce("", String::concat))
+                .expectNext("## Edad\n\nSon 60")
+                .verifyComplete();
+    }
+
+    @Test
     void sustituyeToolCallInventadoPorMensajeClaro() {
         Flux<ChatResponse> fuente = Flux.just(respuesta(
                 "{\"name\":\"consultar_sql\",\"parameters\":{\"sql\":\"SELECT * FROM solicitudes_beneficio\"}}"));

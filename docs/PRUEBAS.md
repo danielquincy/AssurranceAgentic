@@ -53,7 +53,7 @@ flowchart TD
 2. Activa el modelo de visión para los PDF escaneados y la imagen:
 
    ```
-   OLLAMA_VISION_MODEL=llava
+   OLLAMA_VISION_MODEL=glm-ocr
    ```
 
    Si la transcripción sale con muchos errores, prueba `qwen2.5vl` o `llama3.2-vision` cambiando solo esa variable.
@@ -82,7 +82,7 @@ docker compose --profile ingest run --rm app-ingest
 
 Qué buscar en el log:
 
-- `Modelo de vision para transcripciones: llava`
+- `Modelo de vision para transcripciones: glm-ocr`
 - `troceado por articulos` en las leyes con texto
 - `Transcribiendo Decretos/decreto_pension_reducida.pdf pagina N/M` recorriendo **todas** las páginas, no solo 6
 - `Transcribiendo imagen Decretos/Relativo_a_la_Pensión-de_Vejez_Reducida.jpg`

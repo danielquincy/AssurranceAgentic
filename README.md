@@ -52,7 +52,7 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 - Filtro por ley en la petición con `VectorStoreDocumentRetriever.FILTER_EXPRESSION`.
 - `DocumentRetriever` que captura los documentos del turno para emitir citas SSE.
 - Agente con herramientas (`@Tool`): `listar_normativas`, `buscar_en_normativa` (opcionalmente dentro de un archivo) y `obtener_articulo` (texto completo de un artículo por número). El modelo decide cuándo llamarlas; se desactivan con `ASISTENTE_HERRAMIENTAS=false` si el modelo de Ollama no soporta tool calling.
-- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `llava`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
+- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `glm-ocr`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
 
 ### Reactor / WebFlux
 
@@ -92,7 +92,7 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 docker compose up -d --build
 ```
 
-El `Dockerfile` es multietapa: compila el frontend Angular, lo embebe en el JAR con Maven y ejecuta el resultado sobre una imagen solo JRE. No hace falta compilar nada antes en el equipo. Compose levanta Postgres y Ollama, descarga `llama3.2` + `nomic-embed-text` (`ollama-init`) y arranca el backend en `8080` (Actuator en `8081`). La carpeta `./Fuentes` se monta en el contenedor. Si necesitas visión en la ingesta, define `OLLAMA_VISION_MODEL=llava` y vuelve a ejecutar el init.
+El `Dockerfile` es multietapa: compila el frontend Angular, lo embebe en el JAR con Maven y ejecuta el resultado sobre una imagen solo JRE. No hace falta compilar nada antes en el equipo. Compose levanta Postgres y Ollama, descarga `llama3.2` + `nomic-embed-text` (`ollama-init`) y arranca el backend en `8080` (Actuator en `8081`). La carpeta `./Fuentes` se monta en el contenedor. Si necesitas visión en la ingesta, define `OLLAMA_VISION_MODEL=glm-ocr` y vuelve a ejecutar el init.
 
 3. **Reindexar normativa** (desde cero, por ejemplo al cambiar el modelo de embeddings):
 

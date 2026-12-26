@@ -1,6 +1,9 @@
 package com.seguridadsocial.asistente.rag;
 
 import com.seguridadsocial.asistente.config.FuentesProperties;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -21,6 +24,7 @@ import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
@@ -36,7 +40,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MimeTypeUtils;
@@ -51,6 +54,13 @@ public class IngestaFuentesRunner implements CommandLineRunner {
     /** Una pagina con menos caracteres utiles que esto se considera escaneada. */
     private static final int MIN_CARACTERES_PAGINA = 80;
     private static final int DPI_TRANSCRIPCION = 150;
+    /**
+     * Lado mayor, en pixeles, de la imagen que se envia al modelo. Algunos escaneados declaran
+     * paginas enormes y a 150 DPI generan imagenes de decenas de MB.
+     */
+    static final int MAX_LADO_IMAGEN = 1_800;
+    /** Contexto de Ollama para transcribir: caben la imagen y el texto de una pagina completa. */
+    private static final int CONTEXTO_TRANSCRIPCION = 8_192;
 
     private final FuentesProperties fuentesProperties;
     private final VectorStore vectorStore;
@@ -60,7 +70,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
      * Version del formato del indice. Si cambia la forma de trocear, se sube este numero y la
      * siguiente ingesta reindexa todos los archivos aunque no hayan cambiado.
      */
-    static final String VERSION_INDICE = "v2-articulos";
+    static final String VERSION_INDICE = "v3-transcripcion";
 
     private final TokenTextSplitter splitter = new TokenTextSplitter();
     private final ArticuloTextSplitter articuloSplitter = new ArticuloTextSplitter(splitter);
@@ -218,11 +228,8 @@ public class IngestaFuentesRunner implements CommandLineRunner {
                     renderer = new PDFRenderer(pdf);
                 }
                 log.info("Transcribiendo {} pagina {}/{}", relativo, numero, total);
-                BufferedImage imagen = renderer.renderImageWithDPI(indice, DPI_TRANSCRIPCION);
-                ByteArrayOutputStream salida = new ByteArrayOutputStream();
-                ImageIO.write(imagen, "png", salida);
-                String transcrito = pedirTranscripcion(
-                        new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(salida.toByteArray())));
+                BufferedImage imagen = renderer.renderImage(indice, escala(pdf.getPage(indice).getCropBox()));
+                String transcrito = pedirTranscripcion(aMedia(imagen), relativo + " pagina " + numero);
                 if (transcrito != null && !transcrito.isBlank()) {
                     paginas.add(documentoPagina(transcrito, relativo, numero, true));
                 }
@@ -243,9 +250,13 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         return utiles >= MIN_CARACTERES_PAGINA;
     }
 
-    private List<Document> transcribirImagen(Path archivo, String relativo) {
+    private List<Document> transcribirImagen(Path archivo, String relativo) throws IOException {
         log.info("Transcribiendo imagen {}", relativo);
-        String texto = pedirTranscripcion(new Media(MimeTypeUtils.IMAGE_JPEG, new FileSystemResource(archivo)));
+        BufferedImage imagen = ImageIO.read(archivo.toFile());
+        if (imagen == null) {
+            throw new IOException("Formato de imagen no reconocido");
+        }
+        String texto = pedirTranscripcion(aMedia(reducir(imagen)), relativo);
         if (texto == null || texto.isBlank()) {
             return List.of();
         }
@@ -256,18 +267,83 @@ public class IngestaFuentesRunner implements CommandLineRunner {
         return modeloVision != null;
     }
 
-    private String pedirTranscripcion(Media media) {
+    /** Escala de PDFBox (1 = 72 DPI) que respeta el DPI deseado sin superar MAX_LADO_IMAGEN. */
+    static float escala(PDRectangle pagina) {
+        float lado = Math.max(pagina.getWidth(), pagina.getHeight());
+        return Math.min(DPI_TRANSCRIPCION / 72f, MAX_LADO_IMAGEN / lado);
+    }
+
+    static BufferedImage reducir(BufferedImage imagen) {
+        int lado = Math.max(imagen.getWidth(), imagen.getHeight());
+        if (lado <= MAX_LADO_IMAGEN) {
+            return imagen;
+        }
+        double factor = (double) MAX_LADO_IMAGEN / lado;
+        int ancho = Math.max(1, (int) Math.round(imagen.getWidth() * factor));
+        int alto = Math.max(1, (int) Math.round(imagen.getHeight() * factor));
+        BufferedImage reducida = new BufferedImage(ancho, alto, BufferedImage.TYPE_INT_RGB);
+        Graphics2D grafico = reducida.createGraphics();
+        grafico.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        grafico.drawImage(imagen, 0, 0, ancho, alto, Color.WHITE, null);
+        grafico.dispose();
+        return reducida;
+    }
+
+    private static Media aMedia(BufferedImage imagen) throws IOException {
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        ImageIO.write(imagen, "png", salida);
+        return new Media(MimeTypeUtils.IMAGE_PNG, new ByteArrayResource(salida.toByteArray()));
+    }
+
+    /**
+     * Detecta que el modelo se nego a transcribir ("Lo siento, no puedo ayudarte..."). Esa frase
+     * no es normativa y no debe entrar en el indice.
+     */
+    static boolean esNegativa(String texto) {
+        String inicio = texto.strip().toLowerCase(Locale.ROOT);
+        inicio = inicio.substring(0, Math.min(200, inicio.length()));
+        return inicio.startsWith("lo siento") || inicio.startsWith("i'm sorry") || inicio.startsWith("i am sorry")
+                || inicio.startsWith("sorry") || inicio.contains("no puedo ayudar")
+                || inicio.contains("no puedo transcribir") || inicio.contains("can't assist")
+                || inicio.contains("cannot assist");
+    }
+
+    /** Texto transcrito, o null si el modelo no devolvio una transcripcion. */
+    private String pedirTranscripcion(Media media, String origen) {
+        String texto = llamarModeloVision(media);
+        if (texto == null || texto.isBlank()) {
+            log.warn("{}: el modelo de vision no devolvio texto", origen);
+            return null;
+        }
+        if (esNegativa(texto)) {
+            log.warn("{}: el modelo {} se nego a transcribir; no se indexa su respuesta", origen, modeloVision);
+            return null;
+        }
+        return texto;
+    }
+
+    private String llamarModeloVision(Media media) {
         return ejecutarConReintento(() -> chatClient.prompt()
                 .messages(UserMessage.builder()
-                        .text("Transcribe fielmente el texto normativo visible, en espanol, conservando articulos y numeros. No resumas ni agregues comentarios.")
+                        .text(instruccionTranscripcion(modeloVision))
                         .media(media)
                         .build())
                 .options(OllamaChatOptions.builder()
                         .model(modeloVision)
                         .temperature(0.0)
+                        .numCtx(CONTEXTO_TRANSCRIPCION)
                         .build())
                 .call()
                 .content());
+    }
+
+    /** glm-ocr es un modelo de OCR y espera la consigna corta con la que fue entrenado. */
+    static String instruccionTranscripcion(String modelo) {
+        if (modelo.toLowerCase(Locale.ROOT).contains("ocr")) {
+            return "OCR:";
+        }
+        return "Transcribe fielmente el texto normativo visible, en espanol, conservando articulos y numeros. "
+                + "No resumas ni agregues comentarios.";
     }
 
     private Document documentoPagina(String texto, String relativo, Integer pagina, boolean transcripcion) {

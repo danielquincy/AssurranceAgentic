@@ -141,7 +141,8 @@ public class AsistenteChatService {
             }
         }
         String texto = texto(respuesta);
-        if (!texto.isBlank()) {
+        // Un token puede ser solo un espacio o un salto de linea: descartarlo pega las palabras.
+        if (!texto.isEmpty()) {
             if (textoBloqueado.get()) {
                 return Flux.fromIterable(eventos);
             }

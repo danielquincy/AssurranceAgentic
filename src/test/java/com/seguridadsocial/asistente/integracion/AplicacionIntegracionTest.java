@@ -75,6 +75,12 @@ class AplicacionIntegracionTest {
     }
 
     @Test
+    void elVisorPuedeIncrustarLosDocumentosDeLaPropiaAplicacion() {
+        app().get().uri("/api/v1/normativa").exchange()
+                .expectHeader().valueEquals("X-Frame-Options", "SAMEORIGIN");
+    }
+
+    @Test
     void elChatValidaLaPreguntaSinPedirCsrf() {
         app().post().uri("/api/v1/chat/stream")
                 .contentType(MediaType.APPLICATION_JSON)

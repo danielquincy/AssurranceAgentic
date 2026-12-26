@@ -49,7 +49,7 @@ notepad .env
 POSTGRES_PASSWORD=una-clave-admin
 DB_PASSWORD=una-clave-lectura
 ACTUATOR_PASSWORD=una-clave-monitoreo
-OLLAMA_VISION_MODEL=llava
+OLLAMA_VISION_MODEL=glm-ocr
 ```
 
 Reglas del `.env`: una variable por línea, sin espacios alrededor del `=` y sin comillas. Las líneas que empiezan con `#` son comentarios. Guarda y cierra el Bloc de notas.
@@ -94,7 +94,7 @@ docker exec asistente-bi-ollama ollama list
 
 **Esperado:**
 - `ollama-init` termina con `Modelos Ollama preparados.`
-- `ollama list` muestra `llama3.2`, `nomic-embed-text` y `llava`.
+- `ollama list` muestra `llama3.2`, `nomic-embed-text` y `glm-ocr`.
 
 La descarga puede tardar de 10 a 30 minutos según tu conexión.
 
@@ -105,7 +105,7 @@ docker compose --profile ingest run --rm app-ingest
 ```
 
 **Esperado en el log, en este orden:**
-1. `Modelo de vision para transcripciones: llava`
+1. `Modelo de vision para transcripciones: glm-ocr`
 2. Varios `...: troceado por articulos` y `Indexado ... en N fragmentos`
 3. `Transcribiendo Decretos/decreto_pension_reducida.pdf pagina 1/N`, hasta la última página
 4. `Transcribiendo imagen Decretos/Relativo_a_la_Pensión-de_Vejez_Reducida.jpg`

@@ -20,6 +20,13 @@ asistente:
     busqueda-umbral: 0.35
 
 spring:
+  http:
+    client:
+      # Cliente del JDK con limite de tiempo. Sin esto Spring AI usa Reactor Netty y una llamada
+      # a Ollama que no responde se queda esperando para siempre.
+      factory: jdk
+      connect-timeout: 10s
+      read-timeout: 5m
   config:
     import: optional:file:.env[.properties]
   application:

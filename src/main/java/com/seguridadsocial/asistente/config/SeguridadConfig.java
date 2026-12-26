@@ -18,6 +18,7 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter.Mode;
 import org.springframework.util.StringUtils;
 
 /**
@@ -44,6 +45,9 @@ public class SeguridadConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .httpBasic(Customizer.withDefaults())
+                // El visor muestra el PDF original en un iframe de la propia aplicacion. El valor por
+                // defecto (DENY) lo bloquea y el navegador dice "localhost rechazo la conexion".
+                .headers(cabeceras -> cabeceras.frameOptions(marco -> marco.mode(Mode.SAMEORIGIN)))
                 .authorizeExchange(reglas -> reglas
                         .matchers(EndpointRequest.to(HealthEndpoint.class, InfoEndpoint.class)).permitAll()
                         .matchers(EndpointRequest.toAnyEndpoint()).hasRole(ROL_ACTUATOR)
