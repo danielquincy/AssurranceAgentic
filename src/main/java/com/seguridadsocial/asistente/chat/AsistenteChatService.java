@@ -53,6 +53,12 @@ public class AsistenteChatService {
     private static final Pattern SOBRE_DOCUMENTOS = Pattern.compile(
             "(?iu)\\b(?:ley|leyes|decretos?|reglamentos?|normas?|normativas?|documentos?|archivos?|art[ií]culos?)\\b");
 
+    /** "¿Que leyes tienes disponibles?": la lista sale del indice, sin que el modelo la resuma o la invente. */
+    private static final Pattern PIDE_CATALOGO = Pattern.compile(
+            "(?iu)^.*\\b(?:leyes|decretos|reglamentos|normas|normativas?|documentos|archivos)\\b.{0,20}"
+                    + "\\b(?:tienes|tiene|hay|conoces|manejas|existen|disponibles?|cargad[oa]s?|puedo consultar)"
+                    + "(?:\\s+(?:disponibles?|cargad[oa]s?|indexad[oa]s?))?[\\s?.!]*$");
+
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
     private final NormativaCatalogoService catalogoService;
@@ -97,7 +103,8 @@ public class AsistenteChatService {
                             .map(Optional::of)
                             .defaultIfEmpty(Optional.empty())
                             .publishOn(Schedulers.boundedElastic())
-                            .flatMapMany(archivo -> fueraDeTema(solicitud, archivo.orElse(null))
+                            .flatMapMany(archivo -> pideCatalogo(solicitud.pregunta()) ? catalogo()
+                                    : fueraDeTema(solicitud, archivo.orElse(null))
                                     ? Flux.just(evento("token", FUERA_DE_TEMA))
                                     : streamModelo(solicitud, archivo.orElse(null), citasEmitidas,
                                             acumuladoVisible, textoBloqueado));
@@ -116,6 +123,25 @@ public class AsistenteChatService {
                 })
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(ex -> Flux.just(evento("token", mensajeError(ex))));
+    }
+
+    static boolean pideCatalogo(String pregunta) {
+        return PIDE_CATALOGO.matcher(pregunta.replaceAll("\\s+", " ").strip()).matches();
+    }
+
+    private Flux<ServerSentEvent<String>> catalogo() {
+        return catalogoService.catalogo()
+                .map(documento -> "- " + nombreLegible(documento.archivo()))
+                .collectList()
+                .map(lineas -> lineas.isEmpty()
+                        ? "Todavia no hay documentos indexados."
+                        : "Puedo consultar estos " + lineas.size() + " documentos:\n\n" + String.join("\n", lineas))
+                .flux()
+                .map(texto -> evento("token", texto));
+    }
+
+    static String nombreLegible(String archivo) {
+        return archivo.substring(archivo.lastIndexOf('/') + 1).replaceFirst("\\.[^.]+$", "").replace('_', ' ');
     }
 
     /**

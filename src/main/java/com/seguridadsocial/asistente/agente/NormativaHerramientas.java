@@ -26,7 +26,7 @@ public class NormativaHerramientas {
     private static final Logger log = LoggerFactory.getLogger(NormativaHerramientas.class);
     private static final int MAX_RESULTADOS = 5;
     /** Por debajo, la consulta es ajena a la normativa y no debe recibir fragmentos de relleno. */
-    private static final double UMBRAL = 0.65;
+    private static final double UMBRAL = 0.4;
     private static final int MAX_TEXTO = 1_500;
     private static final int MAX_ARTICULO = 6_000;
 

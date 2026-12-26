@@ -96,6 +96,16 @@ class AsistenteChatServiceStreamTest {
                 .verifyComplete();
     }
 
+    @Test
+    void reconoceCuandoSePideLaListaDeNormativa() {
+        assertThat(AsistenteChatService.pideCatalogo("¿Qué leyes tienes disponibles?")).isTrue();
+        assertThat(AsistenteChatService.pideCatalogo("que documentos hay cargados")).isTrue();
+        assertThat(AsistenteChatService.pideCatalogo("¿Qué normativa puedo consultar?")).isTrue();
+        assertThat(AsistenteChatService.pideCatalogo("¿Qué leyes hay sobre salud?")).isFalse();
+        assertThat(AsistenteChatService.pideCatalogo("¿Qué beneficios contempla la normativa para jubilados?")).isFalse();
+        assertThat(AsistenteChatService.nombreLegible("Decretos/Ley_organica.pdf")).isEqualTo("Ley organica");
+    }
+
     private static ChatSolicitud solicitud(String pregunta) {
         return new ChatSolicitud(pregunta, "c1", null, null);
     }

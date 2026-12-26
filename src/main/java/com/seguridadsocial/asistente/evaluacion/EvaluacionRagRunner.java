@@ -37,7 +37,7 @@ public class EvaluacionRagRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(EvaluacionRagRunner.class);
     private static final int[] TOP_KS = {2, 4, 5, 6, 8};
-    private static final double[] UMBRALES = {0.0, 0.6, 0.65, 0.7, 0.75};
+    private static final double[] UMBRALES = {0.0, 0.35, 0.4, 0.45, 0.5};
 
     private final BuscadorHibrido buscador;
     private final ObjectMapper objectMapper;

@@ -65,6 +65,16 @@ docker compose config --quiet
 
 > Si cierras PowerShell, vuelve a ejecutar `$clave = "..."` antes del paso 10.
 
+### Usar la tarjeta NVIDIA (opcional, muy recomendable)
+
+Con una tarjeta NVIDIA y el controlador 550 o superior, las respuestas pasan de minutos a segundos. En el `.env`, quita el `#` de esta línea:
+
+```
+COMPOSE_FILE=docker-compose.yml;docker-compose.gpu.yml
+```
+
+Después de cargar un modelo, `docker exec asistente-bi-ollama ollama ps` debe decir `100% GPU`. La primera consulta tras instalar puede tardar uno o dos minutos, porque CUDA prepara el modelo para la tarjeta.
+
 ## Paso 4. (Recomendado) Quitar el PDF duplicado
 
 `Fuentes\Decretos\Ley_organica.pdf` y `Fuentes\Decretos\ley_personas_jubiladas.pdf` son el mismo archivo. Para que las citas no salgan repetidas, mueve uno fuera de `Fuentes`:
@@ -94,7 +104,7 @@ docker exec asistente-bi-ollama ollama list
 
 **Esperado:**
 - `ollama-init` termina con `Modelos Ollama preparados.`
-- `ollama list` muestra `llama3.2`, `nomic-embed-text` y `glm-ocr`.
+- `ollama list` muestra `llama3.2`, `embeddinggemma` y `glm-ocr`.
 
 La descarga puede tardar de 10 a 30 minutos según tu conexión.
 
@@ -148,7 +158,7 @@ Elige la celda con más acierto y menos fragmentos. Lo ideal es un acierto del 8
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.65
+ASISTENTE_RAG_UMBRAL=0.4
 ```
 
 ## Paso 10. Arrancar la aplicación y revisar Actuator
@@ -241,7 +251,7 @@ Con JDK 17 o superior y Maven instalados, y con Docker Desktop en marcha:
 mvn test
 ```
 
-**Esperado:** `BUILD SUCCESS`, 27 pruebas, incluidas las 6 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
+**Esperado:** `BUILD SUCCESS`, 42 pruebas, incluidas las 8 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
 
 ## Paso 15. Apagar
 

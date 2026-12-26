@@ -15,7 +15,7 @@ flowchart TD
     P -- no --> V[Transcripción con modelo de visión]
     T --> A[Troceo por artículo]
     V --> A
-    A --> E[Embeddings nomic-embed-text]
+    A --> E[Embeddings embeddinggemma]
     E --> PG[(pgvector)]
     F -. archivo borrado .-> O[Eliminar huérfanos]
   end
@@ -70,7 +70,7 @@ docker compose up -d postgres ollama
 docker compose up ollama-init
 ```
 
-`ollama-init` descarga `llama3.2`, `nomic-embed-text` y el modelo de visión. La primera vez tarda varios minutos.
+`ollama-init` descarga `llama3.2`, `embeddinggemma` y el modelo de visión. La primera vez tarda varios minutos.
 
 **Comprobación:** `docker exec asistente-bi-ollama ollama list` muestra los tres modelos.
 
@@ -115,7 +115,7 @@ Muestra el detalle por pregunta (`OK` o `NO`, posición) y una tabla de acierto 
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.65
+ASISTENTE_RAG_UMBRAL=0.4
 ```
 
 Después: `docker compose up -d app`. Cuando una respuesta del chat sea mala, añade esa pregunta a `src/main/resources/evaluacion/preguntas.json` con el archivo y el artículo correctos.

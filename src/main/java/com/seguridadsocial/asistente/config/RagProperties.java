@@ -16,7 +16,7 @@ public record RagProperties(int topK, double umbral, int busquedaTopK, double bu
 
     public RagProperties {
         topK = topK > 0 ? topK : 6;
-        umbral = umbral > 0 ? umbral : 0.65;
+        umbral = umbral > 0 ? umbral : 0.4;
         busquedaTopK = busquedaTopK > 0 ? busquedaTopK : 8;
         busquedaUmbral = busquedaUmbral > 0 ? busquedaUmbral : 0.35;
     }

@@ -2,6 +2,7 @@ package com.seguridadsocial.asistente.config;
 
 import com.seguridadsocial.asistente.agente.NormativaHerramientas;
 import com.seguridadsocial.asistente.rag.BuscadorHibrido;
+import com.seguridadsocial.asistente.rag.EmbeddingsConPrefijo;
 import com.seguridadsocial.asistente.rag.MetadataDocumentPostProcessor;
 import com.seguridadsocial.asistente.rag.SeguimientoQueryTransformer;
 import org.springframework.ai.chat.client.ChatClient;
@@ -10,6 +11,8 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.ollama.OllamaEmbeddingModel;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -50,6 +53,13 @@ public class ChatAiConfig {
                 HttpClient.newBuilder().connectTimeout(conexion).build());
         fabrica.setReadTimeout(lectura);
         return RestClient.builder().requestFactory(fabrica);
+    }
+
+    @Bean
+    @Primary
+    EmbeddingModel embeddingsConPrefijo(
+            OllamaEmbeddingModel base, @Value("${spring.ai.ollama.embedding.model:embeddinggemma}") String modelo) {
+        return new EmbeddingsConPrefijo(base, modelo);
     }
 
     @Bean

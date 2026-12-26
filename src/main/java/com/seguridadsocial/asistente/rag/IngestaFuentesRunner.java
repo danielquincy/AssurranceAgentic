@@ -75,15 +75,19 @@ public class IngestaFuentesRunner implements CommandLineRunner {
     private final TokenTextSplitter splitter = new TokenTextSplitter();
     private final ArticuloTextSplitter articuloSplitter = new ArticuloTextSplitter(splitter);
     private final String modeloVision;
+    /** Va en el hash: los vectores de dos modelos no se pueden comparar, asi que cambiarlo reindexa. */
+    private final String modeloEmbeddings;
 
     public IngestaFuentesRunner(
             FuentesProperties fuentesProperties,
             VectorStore vectorStore,
             JdbcTemplate jdbcTemplate,
             ChatClient.Builder chatClientBuilder,
-            @Value("${asistente.ingesta.modelo-vision:}") String modeloVision) {
+            @Value("${asistente.ingesta.modelo-vision:}") String modeloVision,
+            @Value("${spring.ai.ollama.embedding.model:embeddinggemma}") String modeloEmbeddings) {
         this.fuentesProperties = fuentesProperties;
         this.vectorStore = vectorStore;
+        this.modeloEmbeddings = modeloEmbeddings;
         this.jdbcTemplate = jdbcTemplate;
         this.chatClient = chatClientBuilder.build();
         this.modeloVision = StringUtils.hasText(modeloVision) ? modeloVision.trim() : null;
@@ -118,7 +122,7 @@ public class IngestaFuentesRunner implements CommandLineRunner {
             return;
         }
         try {
-            String hash = VERSION_INDICE + ":" + sha256(archivo);
+            String hash = VERSION_INDICE + ":" + modeloEmbeddings + ":" + sha256(archivo);
             EstadoIndice estado = estadoIndice(relativo, hash);
             if (estado == EstadoIndice.AL_DIA) {
                 log.info("Ya indexado y sin cambios: {}", relativo);

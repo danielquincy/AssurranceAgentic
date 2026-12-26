@@ -19,7 +19,7 @@ public class OllamaHealthIndicator implements ReactiveHealthIndicator {
             WebClient.Builder webClientBuilder,
             @Value("${spring.ai.ollama.base-url:http://localhost:11434}") String baseUrl,
             @Value("${spring.ai.ollama.chat.model:llama3.2}") String chatModel,
-            @Value("${spring.ai.ollama.embedding.model:nomic-embed-text}") String embeddingModel) {
+            @Value("${spring.ai.ollama.embedding.model:embeddinggemma}") String embeddingModel) {
         this.webClient = webClientBuilder.baseUrl(baseUrl).build();
         this.chatModel = chatModel;
         this.embeddingModel = embeddingModel;
