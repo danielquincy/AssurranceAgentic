@@ -99,11 +99,9 @@ SELECT metadata->>'archivo' AS archivo,
 FROM vector_store GROUP BY 1 ORDER BY 1;"
 ```
 
-Debe haber 14 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
+Debe haber 13 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
 
 **Reindexado incremental:** vuelve a ejecutar la ingesta. Todos los archivos deben salir como `Ya indexado y sin cambios`. Si modificas o reemplazas un PDF, solo ese se reindexa; si lo borras de `Fuentes/`, sus fragmentos desaparecen.
-
-> Aviso: `Decretos/Ley_organica.pdf` y `Decretos/ley_personas_jubiladas.pdf` son el mismo archivo (mismo contenido). Conviene quitar uno para no duplicar citas; la ingesta borrará sus fragmentos en la siguiente ejecución.
 
 ## 4. Evaluación del RAG
 
