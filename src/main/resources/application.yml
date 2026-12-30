@@ -14,12 +14,19 @@ asistente:
     herramientas: ${ASISTENTE_HERRAMIENTAS:true}
   rag:
     # Ajustar con el perfil "evaluacion" (ver README)
-    top-k: ${ASISTENTE_RAG_TOP_K:8}
-    umbral: ${ASISTENTE_RAG_UMBRAL:0.25}
+    top-k: ${ASISTENTE_RAG_TOP_K:6}
+    umbral: ${ASISTENTE_RAG_UMBRAL:0.4}
     busqueda-top-k: 8
     busqueda-umbral: 0.35
 
 spring:
+  http:
+    client:
+      # Cliente del JDK con limite de tiempo. Sin esto Spring AI usa Reactor Netty y una llamada
+      # a Ollama que no responde se queda esperando para siempre.
+      factory: jdk
+      connect-timeout: 10s
+      read-timeout: 5m
   config:
     import: optional:file:.env[.properties]
   application:
@@ -57,8 +64,13 @@ spring:
         model: ${OLLAMA_CHAT_MODEL:llama3.2}
         options:
           temperature: 0
+          # Tope de tokens por respuesta: sin el, un modelo pequeno puede repetirse sin fin y dejar
+          # ocupado Ollama para los demas.
+          num-predict: ${OLLAMA_MAX_TOKENS:700}
+          # Deben caber los fragmentos del RAG, las herramientas, el historial y la respuesta.
+          num-ctx: ${OLLAMA_CONTEXTO:8192}
       embedding:
-        model: ${OLLAMA_EMBED_MODEL:nomic-embed-text}
+        model: ${OLLAMA_EMBED_MODEL:embeddinggemma}
     vectorstore:
       pgvector:
         initialize-schema: false

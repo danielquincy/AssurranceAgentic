@@ -15,7 +15,7 @@ flowchart TD
     P -- no --> V[Transcripción con modelo de visión]
     T --> A[Troceo por artículo]
     V --> A
-    A --> E[Embeddings nomic-embed-text]
+    A --> E[Embeddings embeddinggemma]
     E --> PG[(pgvector)]
     F -. archivo borrado .-> O[Eliminar huérfanos]
   end
@@ -53,7 +53,7 @@ flowchart TD
 2. Activa el modelo de visión para los PDF escaneados y la imagen:
 
    ```
-   OLLAMA_VISION_MODEL=llava
+   OLLAMA_VISION_MODEL=glm-ocr
    ```
 
    Si la transcripción sale con muchos errores, prueba `qwen2.5vl` o `llama3.2-vision` cambiando solo esa variable.
@@ -70,7 +70,7 @@ docker compose up -d postgres ollama
 docker compose up ollama-init
 ```
 
-`ollama-init` descarga `llama3.2`, `nomic-embed-text` y el modelo de visión. La primera vez tarda varios minutos.
+`ollama-init` descarga `llama3.2`, `embeddinggemma` y el modelo de visión. La primera vez tarda varios minutos.
 
 **Comprobación:** `docker exec asistente-bi-ollama ollama list` muestra los tres modelos.
 
@@ -82,7 +82,7 @@ docker compose --profile ingest run --rm app-ingest
 
 Qué buscar en el log:
 
-- `Modelo de vision para transcripciones: llava`
+- `Modelo de vision para transcripciones: glm-ocr`
 - `troceado por articulos` en las leyes con texto
 - `Transcribiendo Decretos/decreto_pension_reducida.pdf pagina N/M` recorriendo **todas** las páginas, no solo 6
 - `Transcribiendo imagen Decretos/Relativo_a_la_Pensión-de_Vejez_Reducida.jpg`
@@ -99,11 +99,9 @@ SELECT metadata->>'archivo' AS archivo,
 FROM vector_store GROUP BY 1 ORDER BY 1;"
 ```
 
-Debe haber 14 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
+Debe haber 13 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
 
 **Reindexado incremental:** vuelve a ejecutar la ingesta. Todos los archivos deben salir como `Ya indexado y sin cambios`. Si modificas o reemplazas un PDF, solo ese se reindexa; si lo borras de `Fuentes/`, sus fragmentos desaparecen.
-
-> Aviso: `Decretos/Ley_organica.pdf` y `Decretos/ley_personas_jubiladas.pdf` son el mismo archivo (mismo contenido). Conviene quitar uno para no duplicar citas; la ingesta borrará sus fragmentos en la siguiente ejecución.
 
 ## 4. Evaluación del RAG
 
@@ -111,11 +109,11 @@ Debe haber 14 archivos. La Ley 733 tiene alrededor de 214 fragmentos, casi todos
 docker compose --profile evaluacion run --rm app-evaluacion
 ```
 
-Muestra el detalle por pregunta (`OK` o `NO`, posición y similitud) y una tabla de acierto por `topK` y umbral. Elige la combinación con más acierto y menos fragmentos, y ponla en `.env`:
+Muestra el detalle por pregunta (`OK` o `NO`, posición) y una tabla de acierto por `topK` y umbral. Elige la combinación con más acierto y menos fragmentos, y ponla en `.env`:
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.3
+ASISTENTE_RAG_UMBRAL=0.4
 ```
 
 Después: `docker compose up -d app`. Cuando una respuesta del chat sea mala, añade esa pregunta a `src/main/resources/evaluacion/preguntas.json` con el archivo y el artículo correctos.

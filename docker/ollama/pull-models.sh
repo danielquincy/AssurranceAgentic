@@ -3,7 +3,7 @@ set -eu
 
 export OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
 CHAT_MODEL="${OLLAMA_CHAT_MODEL:-llama3.2}"
-EMBED_MODEL="${OLLAMA_EMBED_MODEL:-nomic-embed-text}"
+EMBED_MODEL="${OLLAMA_EMBED_MODEL:-embeddinggemma}"
 VISION_MODEL="${OLLAMA_VISION_MODEL:-}"
 
 echo "Esperando a Ollama en ${OLLAMA_HOST}..."

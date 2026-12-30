@@ -22,7 +22,7 @@ Para ejecutar `mvn test` (paso 13) necesitas además JDK 17 o superior y Maven. 
 ## Paso 2. Descargar el código
 
 ```powershell
-cd C:\Desarrollo
+cd C:\Desarrollo\PROYECTOS\DANIEL
 git clone https://github.com/danielquincy/AssurranceAgentic.git
 cd AssurranceAgentic
 git log --oneline -1
@@ -49,12 +49,12 @@ notepad .env
 POSTGRES_PASSWORD=una-clave-admin
 DB_PASSWORD=una-clave-lectura
 ACTUATOR_PASSWORD=una-clave-monitoreo
-OLLAMA_VISION_MODEL=llava
+OLLAMA_VISION_MODEL=glm-ocr
 ```
 
 Reglas del `.env`: una variable por línea, sin espacios alrededor del `=` y sin comillas. Las líneas que empiezan con `#` son comentarios. Guarda y cierra el Bloc de notas.
 
-**3.3. De vuelta en PowerShell (no en el `.env`)**, guarda la misma clave de Actuator en una variable de la sesión. La usarás en el paso 10:
+**3.3. De vuelta en PowerShell (no en el `.env`)**, guarda la misma clave de Actuator en una variable de la sesión. La usarás en el paso 9:
 
 ```powershell
 $clave = "una-clave-monitoreo"
@@ -63,20 +63,19 @@ docker compose config --quiet
 
 **Esperado:** `docker compose config --quiet` termina sin mostrar nada. Si aparece `failed to read ... .env: line N`, abre el `.env` y corrige o borra esa línea.
 
-> Si cierras PowerShell, vuelve a ejecutar `$clave = "..."` antes del paso 10.
+> Si cierras PowerShell, vuelve a ejecutar `$clave = "..."` antes del paso 9.
 
-## Paso 4. (Recomendado) Quitar el PDF duplicado
+### Usar la tarjeta NVIDIA (opcional, muy recomendable)
 
-`Fuentes\Decretos\Ley_organica.pdf` y `Fuentes\Decretos\ley_personas_jubiladas.pdf` son el mismo archivo. Para que las citas no salgan repetidas, mueve uno fuera de `Fuentes`:
+Con una tarjeta NVIDIA y el controlador 550 o superior, las respuestas pasan de minutos a segundos. En el `.env`, quita el `#` de esta línea:
 
-```powershell
-Get-FileHash Fuentes\Decretos\Ley_organica.pdf, Fuentes\Decretos\ley_personas_jubiladas.pdf
-Move-Item Fuentes\Decretos\ley_personas_jubiladas.pdf ..\ley_personas_jubiladas.pdf
+```
+COMPOSE_FILE=docker-compose.yml;docker-compose.gpu.yml
 ```
 
-**Esperado:** los dos hashes son iguales. Si decides mantener los dos archivos, la guía sigue valiendo igual.
+Después de cargar un modelo, `docker exec asistente-bi-ollama ollama ps` debe decir `100% GPU`. La primera consulta tras instalar puede tardar uno o dos minutos, porque CUDA prepara el modelo para la tarjeta.
 
-## Paso 5. Construir la imagen
+## Paso 4. Construir la imagen
 
 ```powershell
 docker compose build
@@ -84,7 +83,7 @@ docker compose build
 
 **Esperado:** tarda de 3 a 8 minutos la primera vez (Node, Maven y JRE) y termina con `asistente-bi:local  Built`. No hace falta tener Java ni Node instalados.
 
-## Paso 6. Levantar Postgres y Ollama, y descargar los modelos
+## Paso 5. Levantar Postgres y Ollama, y descargar los modelos
 
 ```powershell
 docker compose up -d postgres ollama
@@ -94,18 +93,18 @@ docker exec asistente-bi-ollama ollama list
 
 **Esperado:**
 - `ollama-init` termina con `Modelos Ollama preparados.`
-- `ollama list` muestra `llama3.2`, `nomic-embed-text` y `llava`.
+- `ollama list` muestra `llama3.2`, `embeddinggemma` y `glm-ocr`.
 
 La descarga puede tardar de 10 a 30 minutos según tu conexión.
 
-## Paso 7. Cargar la normativa (ingesta)
+## Paso 6. Cargar la normativa (ingesta)
 
 ```powershell
 docker compose --profile ingest run --rm app-ingest
 ```
 
 **Esperado en el log, en este orden:**
-1. `Modelo de vision para transcripciones: llava`
+1. `Modelo de vision para transcripciones: glm-ocr`
 2. Varios `...: troceado por articulos` y `Indexado ... en N fragmentos`
 3. `Transcribiendo Decretos/decreto_pension_reducida.pdf pagina 1/N`, hasta la última página
 4. `Transcribiendo imagen Decretos/Relativo_a_la_Pensión-de_Vejez_Reducida.jpg`
@@ -124,34 +123,34 @@ FROM vector_store GROUP BY 1 ORDER BY 1;
 "@ | docker exec -i asistente-bi-postgres psql -U bi_admin -d seguridad_social
 ```
 
-**Esperado:** 13 o 14 archivos. `Ley_No_733_General_de_Seguros.pdf` tiene unos 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
+**Esperado:** 13 archivos. `Ley_No_733_General_de_Seguros.pdf` tiene unos 214 fragmentos, casi todos con artículo, y los escaneados aparecen con `transcrito = t`.
 
-## Paso 8. Comprobar el reindexado incremental
+## Paso 7. Comprobar el reindexado incremental
 
 ```powershell
 docker compose --profile ingest run --rm app-ingest
 ```
 
-**Esperado:** todos los archivos aparecen como `Ya indexado y sin cambios` y termina en segundos. Si en el paso 4 moviste el duplicado, también verás `... ya no esta en las fuentes: N fragmentos borrados`.
+**Esperado:** todos los archivos aparecen como `Ya indexado y sin cambios` y termina en segundos.
 
-## Paso 9. Evaluar la búsqueda (RAG)
+## Paso 8. Evaluar la búsqueda (RAG)
 
 ```powershell
 docker compose --profile evaluacion run --rm app-evaluacion
 ```
 
 **Esperado:**
-- Una lista de 26 preguntas marcadas `OK` o `NO`, con su posición y similitud.
+- Una lista de 26 preguntas marcadas `OK` o `NO`, con su posición.
 - Una tabla de acierto por `topK` y umbral.
 
 Elige la celda con más acierto y menos fragmentos. Lo ideal es un acierto del 80 % o más con un `topK` entre 4 y 8. Ponla en `.env`, por ejemplo:
 
 ```
 ASISTENTE_RAG_TOP_K=6
-ASISTENTE_RAG_UMBRAL=0.3
+ASISTENTE_RAG_UMBRAL=0.4
 ```
 
-## Paso 10. Arrancar la aplicación y revisar Actuator
+## Paso 9. Arrancar la aplicación y revisar Actuator
 
 ```powershell
 docker compose up -d app
@@ -181,7 +180,7 @@ curl.exe -s http://localhost:8080/api/v1/normativa
 
 > En PowerShell escribe siempre `curl.exe`, no `curl`, porque `curl` es un alias de `Invoke-WebRequest`.
 
-## Paso 11. Probar el chat en el navegador
+## Paso 10. Probar el chat en el navegador
 
 Abre **http://localhost:8080** y haz estas preguntas, cada una en una conversación nueva:
 
@@ -207,7 +206,7 @@ curl.exe -N -X POST http://localhost:8080/api/v1/chat/stream -H "Content-Type: a
 
 **Esperado:** primero `event:estado`, luego varios `event:cita` y después muchos `event:token`. En Windows PowerShell 5.1, usa `-Encoding utf8` en lugar de `utf8NoBOM`.
 
-## Paso 12. Probar el agente (herramientas)
+## Paso 11. Probar el agente (herramientas)
 
 En otra ventana de PowerShell, deja abierto el log:
 
@@ -225,7 +224,7 @@ En el chat, pregunta:
 
 Si no aparece ninguna línea, o el chat responde «No pude generar una respuesta válida...», el modelo no está usando bien las herramientas. Prueba con `OLLAMA_CHAT_MODEL=qwen2.5:7b` en `.env`, después ejecuta `docker compose up ollama-init` y `docker compose up -d app`.
 
-## Paso 13. Errores controlados
+## Paso 12. Errores controlados
 
 | Prueba | Comando o acción | Esperado |
 | --- | --- | --- |
@@ -233,7 +232,7 @@ Si no aparece ninguna línea, o el chat responde «No pude generar una respuesta
 | Volver a la normalidad | `docker start asistente-bi-ollama` | En 1 minuto, readiness vuelve a `UP` |
 | Ruta maliciosa | `curl.exe -s -o NUL -w "%{http_code}" "http://localhost:8080/api/v1/normativa/archivo?archivo=../../etc/passwd"` | `404` |
 
-## Paso 14. (Opcional) Pruebas automáticas
+## Paso 13. (Opcional) Pruebas automáticas
 
 Con JDK 17 o superior y Maven instalados, y con Docker Desktop en marcha:
 
@@ -241,9 +240,9 @@ Con JDK 17 o superior y Maven instalados, y con Docker Desktop en marcha:
 mvn test
 ```
 
-**Esperado:** `BUILD SUCCESS`, 27 pruebas, incluidas las 6 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
+**Esperado:** `BUILD SUCCESS`, 42 pruebas, incluidas las 8 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
 
-## Paso 15. Apagar
+## Paso 14. Apagar
 
 ```powershell
 docker compose down
@@ -259,9 +258,9 @@ Los datos (índice y modelos) se conservan en los volúmenes. Para borrarlo todo
 | --- | --- | --- |
 | `ollama-init` o `postgres` fallan con `\r: not found` o `bad interpreter` | Los `.sh` se descargaron con finales de línea de Windows | Vuelve a clonar. El repositorio ya fuerza LF en los `.sh` con `.gitattributes`. También puedes ejecutar `git rm --cached -r . ; git reset --hard` |
 | `failed to read ... .env: line N: unexpected character` | Hay un comando o un texto que no es `NOMBRE=valor` en esa línea del `.env` | Borra o corrige esa línea. Los comandos como `$clave = ...` van en PowerShell, no en el `.env` |
-| `password authentication failed` | Cambiaste las claves del `.env` después de crear el volumen | `docker compose down -v` y repite desde el paso 6 (se pierde el índice) |
-| La ingesta dice `Se omite ... requiere modelo de vision` | `OLLAMA_VISION_MODEL` está vacío | Revisa el `.env` y repite los pasos 6 y 7 |
+| `password authentication failed` | Cambiaste las claves del `.env` después de crear el volumen | `docker compose down -v` y repite desde el paso 5 (se pierde el índice) |
+| La ingesta dice `Se omite ... requiere modelo de vision` | `OLLAMA_VISION_MODEL` está vacío | Revisa el `.env` y repite los pasos 5 y 6 |
 | El chat tarda mucho o da timeout | CPU lenta o poca RAM para el modelo | Dale más memoria a Docker o usa un modelo más pequeño |
-| Readiness en `DOWN` | Índice vacío u Ollama apagado | Mira el detalle con usuario (paso 10, línea 3) |
-| No aparecen citas | Índice viejo o vacío | Repite el paso 7 y revisa que haya fragmentos |
+| Readiness en `DOWN` | Índice vacío u Ollama apagado | Mira el detalle con usuario (paso 9, línea 3) |
+| No aparecen citas | Índice viejo o vacío | Repite el paso 6 y revisa que haya fragmentos |
 | Al arrancar sale `Clave temporal para 'actuator'` | Falta `ACTUATOR_PASSWORD` | Defínela en `.env` y ejecuta `docker compose up -d app` |

@@ -6,6 +6,32 @@ El modelo corre en **Ollama (Docker)**, sin dependencia de APIs externas.
 
 Para probarla en Windows paso a paso: [docs/PASO-A-PASO-WINDOWS.md](docs/PASO-A-PASO-WINDOWS.md). Detalle técnico de cada proceso: [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
+## Capturas
+
+**Inicio**
+
+![Pantalla de inicio](docs/capturas/01-inicio.png)
+
+**Respuesta con citas a la norma**
+
+![Respuesta del chat con citas por archivo, página y artículo](docs/capturas/04-chat-con-citas.png)
+
+**Visor del documento original**
+
+![Visor con el PDF original](docs/capturas/03-visor-pdf.png)
+
+**Catálogo de normativa indexada**
+
+![Catálogo de documentos](docs/capturas/02-normativa.png)
+
+**Leyes disponibles**
+
+![Lista de leyes en el chat](docs/capturas/06-leyes-disponibles.png)
+
+**Pregunta ajena a la normativa**
+
+![El asistente no responde sobre temas ajenos](docs/capturas/05-pregunta-ajena.png)
+
 ## Flujo compuesto
 
 ```mermaid
@@ -35,7 +61,7 @@ flowchart LR
 | Capa | Tecnología |
 | --- | --- |
 | Backend | Java 17, Spring Boot 3.5.7, WebFlux |
-| IA | Spring AI 1.1.8 + Ollama (`llama3.2`, embeddings `nomic-embed-text`) |
+| IA | Spring AI 1.1.8 + Ollama (`llama3.2`, embeddings `embeddinggemma`) |
 | Datos | PostgreSQL, R2DBC (índice de normativa), JDBC (pgvector y memoria de chat) |
 | Vector store | pgvector (cosine, HNSW, 768 dimensiones) |
 | Observabilidad | Spring Boot Actuator, Micrometer, Prometheus |
@@ -48,11 +74,11 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 ### Spring AI
 
 - `MessageWindowChatMemory` sobre repositorio JDBC (ventana de 20 mensajes).
-- `RetrievalAugmentationAdvisor` con `VectorStoreDocumentRetriever` (`topK` 8, umbral 0.25; la búsqueda del visor usa umbral 0.35). Un post-procesador antepone `archivo` y `page_number` al fragmento.
+- `RetrievalAugmentationAdvisor` con `BuscadorHibrido`: combina embeddings y BM25 en español con Reciprocal Rank Fusion, descarta fragmentos repetidos y trae por número los artículos que nombra la pregunta (`topK` 6, umbral 0.4; la búsqueda del visor usa umbral 0.35). Si ningún fragmento alcanza el umbral, la pregunta se considera ajena a la normativa y no llega al modelo. Un post-procesador antepone `archivo` y `page_number` al fragmento.
 - Filtro por ley en la petición con `VectorStoreDocumentRetriever.FILTER_EXPRESSION`.
 - `DocumentRetriever` que captura los documentos del turno para emitir citas SSE.
 - Agente con herramientas (`@Tool`): `listar_normativas`, `buscar_en_normativa` (opcionalmente dentro de un archivo) y `obtener_articulo` (texto completo de un artículo por número). El modelo decide cuándo llamarlas; se desactivan con `ASISTENTE_HERRAMIENTAS=false` si el modelo de Ollama no soporta tool calling.
-- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `llava`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
+- ChatClient de chat con advisors separado de la ingesta. El perfil `ingest` transcribe PDF escaneados e imágenes con el modelo de visión de `OLLAMA_VISION_MODEL` (por ejemplo `glm-ocr`), página por página y sin límite de páginas. Si la variable está vacía, esos archivos se omiten.
 
 ### Reactor / WebFlux
 
@@ -92,7 +118,7 @@ Puertos: aplicación `8080`, Actuator `8081`, Ollama `11434`, Postgres `5433`.
 docker compose up -d --build
 ```
 
-El `Dockerfile` es multietapa: compila el frontend Angular, lo embebe en el JAR con Maven y ejecuta el resultado sobre una imagen solo JRE. No hace falta compilar nada antes en el equipo. Compose levanta Postgres y Ollama, descarga `llama3.2` + `nomic-embed-text` (`ollama-init`) y arranca el backend en `8080` (Actuator en `8081`). La carpeta `./Fuentes` se monta en el contenedor. Si necesitas visión en la ingesta, define `OLLAMA_VISION_MODEL=llava` y vuelve a ejecutar el init.
+El `Dockerfile` es multietapa: compila el frontend Angular, lo embebe en el JAR con Maven y ejecuta el resultado sobre una imagen solo JRE. No hace falta compilar nada antes en el equipo. Compose levanta Postgres y Ollama, descarga `llama3.2` + `embeddinggemma` (`ollama-init`) y arranca el backend en `8080` (Actuator en `8081`). La carpeta `./Fuentes` se monta en el contenedor. Si necesitas visión en la ingesta, define `OLLAMA_VISION_MODEL=glm-ocr` y vuelve a ejecutar el init.
 
 3. **Reindexar normativa** (desde cero, por ejemplo al cambiar el modelo de embeddings):
 

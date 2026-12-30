@@ -75,12 +75,26 @@ class AplicacionIntegracionTest {
     }
 
     @Test
+    void elVisorPuedeIncrustarLosDocumentosDeLaPropiaAplicacion() {
+        app().get().uri("/api/v1/normativa").exchange()
+                .expectHeader().valueEquals("X-Frame-Options", "SAMEORIGIN");
+    }
+
+    @Test
     void elChatValidaLaPreguntaSinPedirCsrf() {
         app().post().uri("/api/v1/chat/stream")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"pregunta\":\"\",\"conversacionId\":\"c1\"}")
                 .exchange()
                 .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void ollamaNoUsaElClienteQueCortaALosDiezSegundos(
+            @org.springframework.beans.factory.annotation.Autowired
+            org.springframework.web.client.RestClient.Builder builder) {
+        org.assertj.core.api.Assertions.assertThat(org.springframework.test.util.ReflectionTestUtils.getField(builder, "requestFactory"))
+                .isInstanceOf(org.springframework.http.client.JdkClientHttpRequestFactory.class);
     }
 
     @Test
