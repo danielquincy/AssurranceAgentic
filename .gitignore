@@ -3,6 +3,14 @@
 .env.*
 !.env.example
 
+# En Fuentes solo se versionan PDF e imagenes (evita subir por error notas o copias del .env)
+Fuentes/**
+!Fuentes/**/
+!Fuentes/**/*.[pP][dD][fF]
+!Fuentes/**/*.[jJ][pP][gG]
+!Fuentes/**/*.[jJ][pP][eE][gG]
+!Fuentes/**/*.[pP][nN][gG]
+
 # Java / Maven
 target/
 *.class

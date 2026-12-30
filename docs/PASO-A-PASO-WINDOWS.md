@@ -240,7 +240,7 @@ Con JDK 17 o superior y Maven instalados, y con Docker Desktop en marcha:
 mvn test
 ```
 
-**Esperado:** `BUILD SUCCESS`, 42 pruebas, incluidas las 8 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
+**Esperado:** `BUILD SUCCESS`, 43 pruebas, incluidas las 8 de integración (`AplicacionIntegracionTest`), que levantan su propio Postgres con Testcontainers.
 
 ## Paso 14. Apagar
 

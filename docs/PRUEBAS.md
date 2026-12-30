@@ -181,6 +181,7 @@ Si el modelo escribe la llamada como texto en lugar de ejecutarla, el sanitizado
 | Modelo no descargado | `OLLAMA_CHAT_MODEL=no-existe` y reiniciar `app` | «El modelo configurado no está descargado en Ollama.» |
 | Pregunta vacía | `-d '{"pregunta":"","conversacionId":"x"}'` | `400` |
 | Ruta maliciosa | `curl "localhost:8080/api/v1/normativa/archivo?archivo=../../etc/passwd"` | `404` |
+| Archivo que no es PDF ni imagen | Crea `Fuentes/prueba.txt` y ejecuta `curl "localhost:8080/api/v1/normativa/archivo?archivo=prueba.txt"` | `404` |
 
 Recuerda volver a arrancar Ollama: `docker start asistente-bi-ollama`.
 
