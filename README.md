@@ -6,6 +6,32 @@ El modelo corre en **Ollama (Docker)**, sin dependencia de APIs externas.
 
 Para probarla en Windows paso a paso: [docs/PASO-A-PASO-WINDOWS.md](docs/PASO-A-PASO-WINDOWS.md). Detalle técnico de cada proceso: [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
+## Capturas
+
+**Inicio**
+
+![Pantalla de inicio](docs/capturas/01-inicio.png)
+
+**Respuesta con citas a la norma**
+
+![Respuesta del chat con citas por archivo, página y artículo](docs/capturas/04-chat-con-citas.png)
+
+**Visor del documento original**
+
+![Visor con el PDF original](docs/capturas/03-visor-pdf.png)
+
+**Catálogo de normativa indexada**
+
+![Catálogo de documentos](docs/capturas/02-normativa.png)
+
+**Leyes disponibles**
+
+![Lista de leyes en el chat](docs/capturas/06-leyes-disponibles.png)
+
+**Pregunta ajena a la normativa**
+
+![El asistente no responde sobre temas ajenos](docs/capturas/05-pregunta-ajena.png)
+
 ## Flujo compuesto
 
 ```mermaid
