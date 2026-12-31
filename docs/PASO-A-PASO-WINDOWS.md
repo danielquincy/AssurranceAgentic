@@ -22,15 +22,13 @@ Para ejecutar `mvn test` (paso 13) necesitas además JDK 17 o superior y Maven. 
 ## Paso 2. Descargar el código
 
 ```powershell
-cd C:\Desarrollo\PROYECTOS\DANIEL
+cd C:\Desarrollo\<carpeta>
 git clone https://github.com/danielquincy/AssurranceAgentic.git
 cd AssurranceAgentic
 git log --oneline -1
 ```
 
 **Esperado:** el último commit es el de esta guía o uno posterior. La rama por defecto ya es `claude/project-thread-hyvyyd`.
-
-> Usa una carpeta nueva y no la antigua `SpringActuator`. Esa carpeta no está versionada y tiene un JAR viejo en `target/`.
 
 ## Paso 3. Configurar el `.env`
 
